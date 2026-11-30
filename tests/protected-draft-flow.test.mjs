@@ -40,11 +40,17 @@ test("unsupported, held or failed writes have a declared visible reason through 
     assert.equal(parts[node][key].find((x) => x.title === "reason")?.type, "string");
   }
   assert.equal(oas.outputs.find((x) => x.title === "reason")?.type, "string");
-  for (const node of ["emit_output", "end"]) {
-    assert.equal(edge(node, "reason").source_node.$component_ref, "load_node");
+  // The answer after an outcome that holds carries the write step's own reason (then exactly
+  // empty); the refusal answer and the end carry the outcome check's reason: empty after an
+  // outcome that holds, else its sentence (for a refused outcome, the write step's reason on one line).
+  assert.equal(edge("emit_output", "reason").source_node.$component_ref, "load_node");
+  assert.equal(edge("emit_output", "reason").source_output, "reason");
+  for (const node of ["outcome_refused", "end"]) {
+    assert.equal(edge(node, "reason").source_node.$component_ref, "outcome_check");
     assert.equal(edge(node, "reason").source_output, "reason");
   }
   assert.match(parts.emit_output.message, /reason\s*\|\s*tojson/);
+  assert.equal(parts.outcome_refused.message, parts.emit_output.message);
   assert.match(parts.load_node.data.system, /REFUSAL RESULT/);
   assert.match(parts.load_node.data.system, /pending_review/);
   assert.match(parts.load_node.data.system, /reason.*empty.*success/i);

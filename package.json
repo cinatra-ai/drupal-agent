@@ -60,12 +60,6 @@
         "objectTypeId": "@cinatra-ai/website-artifacts:page-snapshot"
       }
     ],
-    "tools": [
-      {
-        "name": "settle_outcome",
-        "module": "./cinatra/tools/settle-outcome.mjs"
-      }
-    ],
     "lifecycle": {
       "repairCapable": true,
       "repairFindingsInput": {
