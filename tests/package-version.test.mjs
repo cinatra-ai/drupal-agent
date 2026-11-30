@@ -12,9 +12,12 @@ import { readFileSync } from "node:fs";
 // is not re-imported by an install whose lifecycle projection matches and whose install record
 // is live: the old manifest then rejects the new tool as undeclared, or the old flow keeps
 // running.
-// The settle_outcome tool and its flow step arrived after 0.1.4, so the version that carries
-// them is 0.1.5. A version below 0.1.5 would hide them from each such install that already
-// holds 0.1.4.
+// The check of the write step's outcome arrived after 0.1.4 (first as the settle_outcome tool
+// module, since cinatra#5107 as the flow's own steps outcome_check_wrap, outcome_check and
+// outcome_branch), so the version that carries it is at least 0.1.5. A version below 0.1.5
+// would hide it from each such install that already holds 0.1.4. The move from the tool module
+// to flow steps kept the version: an install that already holds this version keeps the flow it
+// stored until the version moves.
 const SETTLE_OUTCOME_FIRST_VERSION = [0, 1, 5];
 
 const pkg = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8"));
@@ -33,14 +36,15 @@ function atLeast(version, floor) {
   return true;
 }
 
-test("the package version carries the settle_outcome tool and its flow step", () => {
-  const declared = (pkg.cinatra?.tools ?? []).some((tool) => tool.name === "settle_outcome");
-  const inFlow = JSON.stringify(flow).includes('"settle_outcome"');
-  assert.ok(declared, "package.json declares the settle_outcome tool");
-  assert.ok(inFlow, "the flow calls the settle_outcome tool");
+test("the package version carries the outcome check and its flow steps", () => {
+  const steps = (flow.nodes ?? []).map((n) => n.$component_ref);
+  assert.equal(pkg.cinatra?.tools, undefined, "package.json declares no tool module");
+  for (const id of ["outcome_check_wrap", "outcome_check", "outcome_branch"]) {
+    assert.ok(steps.includes(id), `the flow carries the step ${id}`);
+  }
   assert.ok(
     atLeast(parse(pkg.version), SETTLE_OUTCOME_FIRST_VERSION),
-    `version ${pkg.version} is below ${SETTLE_OUTCOME_FIRST_VERSION.join(".")}, the first version that carries settle_outcome`,
+    `version ${pkg.version} is below ${SETTLE_OUTCOME_FIRST_VERSION.join(".")}, the first version that carries the outcome check`,
   );
 });
 

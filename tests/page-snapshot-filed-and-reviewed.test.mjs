@@ -38,7 +38,11 @@ const ROAD = [
   "gather_page_review",
   "page_review_gate",
   "load_node",
-  "settle_outcome",
+  "outcome_check_wrap",
+  "outcome_check",
+  "outcome_branch",
+  "outcome_refuse_run",
+  "outcome_refused",
   "emit_output",
   "end",
 ];
@@ -223,7 +227,7 @@ const DRUPAL_FIXTURE_FORM = {
 
 // ---------------------------------------------------------------------------
 
-test("S1 the ten steps stand on one road, the write step after the review", () => {
+test("S1 the fourteen steps stand on one road to the outcome check, the write step after the review", () => {
   assert.deepEqual(
     (oas.nodes ?? []).map((n) => n.$component_ref),
     ROAD,
@@ -234,8 +238,18 @@ test("S1 the ten steps stand on one road, the write step after the review", () =
     e.from_node.$component_ref,
     e.to_node.$component_ref,
   ]);
-  const expected = ROAD.slice(1).map((to, i) => [ROAD[i], to]);
-  assert.deepEqual(edges, expected, "nine control edges, one road, in exactly this order");
+  // One road up to the check of the write step's outcome; there the branch ends
+  // the run either through the answer (ok) or through the refusal message.
+  const upToBranch = ROAD.slice(0, ROAD.indexOf("outcome_branch") + 1);
+  const expected = [
+    ...upToBranch.slice(1).map((to, i) => [upToBranch[i], to]),
+    ["outcome_branch", "emit_output"],
+    ["outcome_branch", "outcome_refuse_run"],
+    ["outcome_refuse_run", "outcome_refused"],
+    ["outcome_refused", "end"],
+    ["emit_output", "end"],
+  ];
+  assert.deepEqual(edges, expected, "fourteen control edges, in exactly this order");
   assert.equal(oas.start_node.$component_ref, "start");
   assert.ok(
     ROAD.indexOf("load_node") > ROAD.indexOf("page_review_gate") &&
@@ -440,15 +454,13 @@ test("S6 the write step follows the review", () => {
   assert.deepEqual(titles(node.outputs), ["nodeId", "changes", "reason", "outcome"]);
 });
 
-test("S7 no module of the pack hands the review set over: the only declared module is settle_outcome", () => {
-  assert.deepEqual(pkg.cinatra.tools, [
-    { name: "settle_outcome", module: "./cinatra/tools/settle-outcome.mjs" },
-  ]);
+test("S7 no module of the pack hands the review set over: the pack declares no tool module", () => {
+  assert.equal(pkg.cinatra.tools, undefined);
   const calls = (oas.nodes ?? [])
     .map((n) => parts[n.$component_ref])
     .filter((node) => node?.data?.tool === "extension_tool")
     .map((node) => node.data.input?.name);
-  assert.deepEqual(calls, ["settle_outcome"], "the review set is not handed over by an extension_tool call");
+  assert.deepEqual(calls, [], "the review set is not handed over by an extension_tool call");
 });
 
 test("S8 the end node preserves the content outputs with a visible refusal reason and binds nothing: the snapshot is filed during the run", () => {

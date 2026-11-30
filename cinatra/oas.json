@@ -100,7 +100,19 @@
       "$component_ref": "load_node"
     },
     {
-      "$component_ref": "settle_outcome"
+      "$component_ref": "outcome_check_wrap"
+    },
+    {
+      "$component_ref": "outcome_check"
+    },
+    {
+      "$component_ref": "outcome_branch"
+    },
+    {
+      "$component_ref": "outcome_refuse_run"
+    },
+    {
+      "$component_ref": "outcome_refused"
     },
     {
       "$component_ref": "emit_output"
@@ -172,22 +184,74 @@
     },
     {
       "component_type": "ControlFlowEdge",
-      "name": "load_node_to_settle_outcome",
+      "name": "load_node_to_outcome_check_wrap",
       "from_node": {
         "$component_ref": "load_node"
       },
       "to_node": {
-        "$component_ref": "settle_outcome"
+        "$component_ref": "outcome_check_wrap"
       }
     },
     {
       "component_type": "ControlFlowEdge",
-      "name": "settle_outcome_to_emit_output",
+      "name": "outcome_check_wrap_to_outcome_check",
       "from_node": {
-        "$component_ref": "settle_outcome"
+        "$component_ref": "outcome_check_wrap"
       },
       "to_node": {
+        "$component_ref": "outcome_check"
+      }
+    },
+    {
+      "component_type": "ControlFlowEdge",
+      "name": "outcome_check_to_outcome_branch",
+      "from_node": {
+        "$component_ref": "outcome_check"
+      },
+      "to_node": {
+        "$component_ref": "outcome_branch"
+      }
+    },
+    {
+      "component_type": "ControlFlowEdge",
+      "name": "outcome_branch_ok_to_emit_output",
+      "from_node": {
+        "$component_ref": "outcome_branch"
+      },
+      "from_branch": "ok",
+      "to_node": {
         "$component_ref": "emit_output"
+      }
+    },
+    {
+      "component_type": "ControlFlowEdge",
+      "name": "outcome_branch_default_to_outcome_refuse_run",
+      "from_node": {
+        "$component_ref": "outcome_branch"
+      },
+      "from_branch": "default",
+      "to_node": {
+        "$component_ref": "outcome_refuse_run"
+      }
+    },
+    {
+      "component_type": "ControlFlowEdge",
+      "name": "outcome_refuse_run_to_outcome_refused",
+      "from_node": {
+        "$component_ref": "outcome_refuse_run"
+      },
+      "to_node": {
+        "$component_ref": "outcome_refused"
+      }
+    },
+    {
+      "component_type": "ControlFlowEdge",
+      "name": "outcome_refused_to_end",
+      "from_node": {
+        "$component_ref": "outcome_refused"
+      },
+      "to_node": {
+        "$component_ref": "end"
       }
     },
     {
@@ -636,9 +700,9 @@
     },
     {
       "component_type": "DataFlowEdge",
-      "name": "load_node_to_end_reason",
+      "name": "outcome_check_to_end_reason",
       "source_node": {
-        "$component_ref": "load_node"
+        "$component_ref": "outcome_check"
       },
       "source_output": "reason",
       "destination_node": {
@@ -660,123 +724,183 @@
     },
     {
       "component_type": "DataFlowEdge",
-      "name": "load_node_to_settle_outcome_outcome",
+      "name": "load_node_to_outcome_check_wrap_outcome",
       "source_node": {
         "$component_ref": "load_node"
       },
       "source_output": "outcome",
       "destination_node": {
-        "$component_ref": "settle_outcome"
+        "$component_ref": "outcome_check_wrap"
       },
       "destination_input": "outcome"
     },
     {
       "component_type": "DataFlowEdge",
-      "name": "load_node_to_settle_outcome_reason",
+      "name": "load_node_to_outcome_check_wrap_reason",
       "source_node": {
         "$component_ref": "load_node"
       },
       "source_output": "reason",
       "destination_node": {
-        "$component_ref": "settle_outcome"
+        "$component_ref": "outcome_check_wrap"
       },
       "destination_input": "reason"
     },
     {
       "component_type": "DataFlowEdge",
-      "name": "load_node_to_settle_outcome_changes",
+      "name": "load_node_to_outcome_check_wrap_changes",
       "source_node": {
         "$component_ref": "load_node"
       },
       "source_output": "changes",
       "destination_node": {
-        "$component_ref": "settle_outcome"
+        "$component_ref": "outcome_check_wrap"
       },
       "destination_input": "changes"
     },
     {
       "component_type": "DataFlowEdge",
-      "name": "compose_change_to_settle_outcome_proposedFields",
+      "name": "compose_change_to_outcome_check_wrap_proposedFields",
       "source_node": {
         "$component_ref": "compose_change"
       },
       "source_output": "proposedFields",
       "destination_node": {
-        "$component_ref": "settle_outcome"
+        "$component_ref": "outcome_check_wrap"
       },
       "destination_input": "proposedFields"
     },
     {
       "component_type": "DataFlowEdge",
-      "name": "read_node_to_settle_outcome_title",
+      "name": "read_node_to_outcome_check_wrap_title",
       "source_node": {
         "$component_ref": "read_node"
       },
       "source_output": "title",
       "destination_node": {
-        "$component_ref": "settle_outcome"
+        "$component_ref": "outcome_check_wrap"
       },
       "destination_input": "title"
     },
     {
       "component_type": "DataFlowEdge",
-      "name": "read_node_to_settle_outcome_body",
+      "name": "read_node_to_outcome_check_wrap_body",
       "source_node": {
         "$component_ref": "read_node"
       },
       "source_output": "body",
       "destination_node": {
-        "$component_ref": "settle_outcome"
+        "$component_ref": "outcome_check_wrap"
       },
       "destination_input": "body"
     },
     {
       "component_type": "DataFlowEdge",
-      "name": "read_node_to_settle_outcome_fieldValues",
+      "name": "read_node_to_outcome_check_wrap_fieldValues",
       "source_node": {
         "$component_ref": "read_node"
       },
       "source_output": "fieldValues",
       "destination_node": {
-        "$component_ref": "settle_outcome"
+        "$component_ref": "outcome_check_wrap"
       },
       "destination_input": "fieldValues"
     },
     {
       "component_type": "DataFlowEdge",
-      "name": "read_node_to_settle_outcome_error",
+      "name": "read_node_to_outcome_check_wrap_error",
       "source_node": {
         "$component_ref": "read_node"
       },
       "source_output": "error",
       "destination_node": {
-        "$component_ref": "settle_outcome"
+        "$component_ref": "outcome_check_wrap"
       },
       "destination_input": "error"
     },
     {
       "component_type": "DataFlowEdge",
-      "name": "read_node_to_settle_outcome_nodeStatus",
+      "name": "read_node_to_outcome_check_wrap_nodeStatus",
       "source_node": {
         "$component_ref": "read_node"
       },
       "source_output": "nodeStatus",
       "destination_node": {
-        "$component_ref": "settle_outcome"
+        "$component_ref": "outcome_check_wrap"
       },
       "destination_input": "nodeStatus"
     },
     {
       "component_type": "DataFlowEdge",
-      "name": "start_cinatra_run_id_to_settle_outcome_cinatra_run_id",
+      "name": "outcome_check_wrap_to_outcome_check_text",
+      "source_node": {
+        "$component_ref": "outcome_check_wrap"
+      },
+      "source_output": "output",
+      "destination_node": {
+        "$component_ref": "outcome_check"
+      },
+      "destination_input": "text"
+    },
+    {
+      "component_type": "DataFlowEdge",
+      "name": "outcome_check_to_outcome_branch_verdict",
+      "source_node": {
+        "$component_ref": "outcome_check"
+      },
+      "source_output": "verdict",
+      "destination_node": {
+        "$component_ref": "outcome_branch"
+      },
+      "destination_input": "verdict"
+    },
+    {
+      "component_type": "DataFlowEdge",
+      "name": "outcome_check_to_outcome_refuse_run_sentence",
+      "source_node": {
+        "$component_ref": "outcome_check"
+      },
+      "source_output": "reason",
+      "destination_node": {
+        "$component_ref": "outcome_refuse_run"
+      },
+      "destination_input": "sentence"
+    },
+    {
+      "component_type": "DataFlowEdge",
+      "name": "start_cinatra_run_id_to_outcome_refuse_run_cinatra_run_id",
       "source_node": {
         "$component_ref": "start"
       },
       "source_output": "cinatra_run_id",
       "destination_node": {
-        "$component_ref": "settle_outcome"
+        "$component_ref": "outcome_refuse_run"
       },
       "destination_input": "cinatra_run_id"
+    },
+    {
+      "component_type": "DataFlowEdge",
+      "name": "load_node_to_outcome_refused_nodeId",
+      "source_node": {
+        "$component_ref": "load_node"
+      },
+      "source_output": "nodeId",
+      "destination_node": {
+        "$component_ref": "outcome_refused"
+      },
+      "destination_input": "nodeId"
+    },
+    {
+      "component_type": "DataFlowEdge",
+      "name": "outcome_check_to_outcome_refused_reason",
+      "source_node": {
+        "$component_ref": "outcome_check"
+      },
+      "source_output": "reason",
+      "destination_node": {
+        "$component_ref": "outcome_refused"
+      },
+      "destination_input": "reason"
     }
   ],
   "$referenced_components": {
@@ -1502,30 +1626,16 @@
         }
       }
     },
-    "settle_outcome": {
-      "component_type": "ApiNode",
-      "id": "settle_outcome",
-      "name": "Settle the write outcome",
-      "url": "{{CINATRA_BASE_URL}}/api/agents/passthrough",
-      "http_method": "POST",
-      "data": {
-        "tool": "extension_tool",
-        "input": {
-          "name": "settle_outcome",
-          "input": {
-            "op": "settle",
-            "outcome": "{# pyagentspec-input-hint (do not remove): {{ outcome }} #}{{ outcome | tojson }}",
-            "reason": "{# pyagentspec-input-hint (do not remove): {{ reason }} #}{{ reason | tojson }}",
-            "changes": "{# pyagentspec-input-hint (do not remove): {{ changes }} #}{{ changes | tojson }}",
-            "proposedFields": "{# pyagentspec-input-hint (do not remove): {{ proposedFields }} #}{{ proposedFields | tojson }}",
-            "title": "{# pyagentspec-input-hint (do not remove): {{ title }} #}{{ title | tojson }}",
-            "body": "{# pyagentspec-input-hint (do not remove): {{ body }} #}{{ body | tojson }}",
-            "fieldValues": "{# pyagentspec-input-hint (do not remove): {{ fieldValues }} #}{{ fieldValues | tojson }}",
-            "error": "{# pyagentspec-input-hint (do not remove): {{ error }} #}{{ error | tojson }}",
-            "nodeStatus": "{# pyagentspec-input-hint (do not remove): {{ nodeStatus }} #}{{ nodeStatus | tojson }}"
-          }
-        },
-        "agent_run_id": "{{ cinatra_run_id }}"
+    "outcome_check_wrap": {
+      "component_type": "PluginTemplateNode",
+      "id": "outcome_check_wrap",
+      "name": "Hand the write step's outcome to its check",
+      "metadata": {
+        "cinatra": {
+          "riskClass": "read_only",
+          "requiresApproval": false,
+          "description": "Hands the write step's answer (outcome, reason, changes), the reviewed proposal (proposedFields) and the read (title, body, fieldValues, error, nodeStatus) to outcome_check as ONE JSON object. outcome, reason, title, body and nodeStatus are each given as the JSON text of the value (a JSON string), so the check reads them as text exactly as the former tool module did; the three lists and the error are given as they were answered. Every backtick is written as \\u0060, so the text holds no code fence and the check's extractor reads it whole. It reads nothing and calls nothing."
+        }
       },
       "inputs": [
         {
@@ -1625,6 +1735,110 @@
           "title": "nodeStatus",
           "type": "string",
           "default": ""
+        }
+      ],
+      "outputs": [
+        {
+          "title": "output",
+          "type": "string"
+        }
+      ],
+      "branches": [
+        "next"
+      ],
+      "input_mapping": {},
+      "output_mapping": {},
+      "template": "{# pyagentspec-input-hint (do not remove): {{ outcome }} {{ reason }} {{ changes }} {{ proposedFields }} {{ title }} {{ body }} {{ fieldValues }} {{ error }} {{ nodeStatus }} #}{\"outcome\": {{ outcome | tojson | tojson | replace('`', '\\\\u0060') }}, \"reason\": {{ reason | tojson | tojson | replace('`', '\\\\u0060') }}, \"changes\": {{ changes | tojson | replace('`', '\\\\u0060') }}, \"proposedFields\": {{ proposedFields | tojson | replace('`', '\\\\u0060') }}, \"title\": {{ title | tojson | tojson | replace('`', '\\\\u0060') }}, \"body\": {{ body | tojson | tojson | replace('`', '\\\\u0060') }}, \"fieldValues\": {{ fieldValues | tojson | replace('`', '\\\\u0060') }}, \"error\": {{ error | tojson | replace('`', '\\\\u0060') }}, \"nodeStatus\": {{ nodeStatus | tojson | tojson | replace('`', '\\\\u0060') }}}",
+      "component_plugin_name": "NodesPlugin",
+      "component_plugin_version": "26.1.0"
+    },
+    "outcome_check": {
+      "component_type": "PluginExtractNode",
+      "id": "outcome_check",
+      "name": "Check the write step's outcome",
+      "metadata": {
+        "cinatra": {
+          "riskClass": "read_only",
+          "requiresApproval": false,
+          "description": "Checks the write step's answer against the reviewed proposal and the read, in this order, and answers one verdict with its sentence: invalid-outcome unless the outcome is exactly saved, no_change or refused; refused, with the write step's own reason (or a stated sentence when it gave none); reason-not-empty when saved or no_change carries a reason that is not exactly empty; proposal-unreadable, field-values-unreadable or changes-unreadable when that input is not a list; error-unreadable when the read error is not an object with a text code; read-error when the code is not exactly empty; status-unknown when the status is not published or draft; field-unnamed when a proposed field or a read field value has no text field name; field-named-twice when the read names a field twice; then, comparing each proposed value with the read (title and body from the read's own title and body, other fields from fieldValues; a value that is not text is compared as its JSON text; a proposed field name, a read value or a proposed value that holds U+FFFD always differs, since a lone surrogate reads as U+FFFD): no-change-with-changes, proposal-not-saved (no_change while a proposed field differs) or saved-without-changes (saved with no changes while a proposed field differs); else ok. reason is the empty string for ok, and otherwise the refusal sentence on one line (runs of white space as one space, trimmed) of at most 400 characters (a longer one is cut to 399 and ends with an ellipsis). A program error leaves both outputs at their defaults, so the verdict is \"\" and the run takes the refusal branch with the stated sentence. The check runs after the write: it never prevents a write; it decides how the run ends."
+        }
+      },
+      "inputs": [
+        {
+          "title": "text",
+          "type": "string"
+        }
+      ],
+      "outputs": [
+        {
+          "title": "verdict",
+          "type": "string",
+          "default": ""
+        },
+        {
+          "title": "reason",
+          "type": "string",
+          "default": "The write step's outcome could not be checked, so nothing is known to be saved."
+        }
+      ],
+      "branches": [
+        "next"
+      ],
+      "input_mapping": {},
+      "output_mapping": {},
+      "output_values": {
+        "verdict": "def ws: \"[\\t\\n\\u000b\\f\\r    -     　﻿]\"; def jstrim: sub(\"\\\\A\" + ws + \"+\"; \"\") | sub(ws + \"+\\\\z\"; \"\"); def zeros($n): if $n > 0 then \"0\" * $n else \"\" end; def jsnum: if . == 0 then \"0\" elif isnan or isinfinite then \"null\" else (if . < 0 then \"-\" else \"\" end) as $sign | ((if . < 0 then -. else . end) + 0 | tostring | ascii_downcase | split(\"e\")) as $p | ($p[0] | split(\".\")) as $m | (if ($p | length) > 1 then ($p[1] | ltrimstr(\"+\") | tonumber) else 0 end) as $x | ($m[0] + ($m[1] // \"\") | capture(\"\\\\A(?<z>0*)(?<r>[0-9]*)\\\\z\")) as $c | ($c.r | sub(\"0+\\\\z\"; \"\")) as $s | ($s | length) as $k | (($m[0] | length) + $x - ($c.z | length)) as $n | $sign + (if $k <= $n and $n <= 21 then $s + zeros($n - $k) elif 0 < $n and $n <= 21 then $s[0:$n] + \".\" + $s[$n:] elif -6 < $n and $n <= 0 then \"0.\" + zeros(-$n) + $s else (($n - 1) as $e | $s[0:1] + (if $k > 1 then \".\" + $s[1:] else \"\" end) + \"e\" + (if $e < 0 then \"-\" else \"+\" end) + ($e | if . < 0 then -. else . end | tostring)) end) end; def hex2: [(. / 16 | floor), (. % 16)] | map(\"0123456789abcdef\"[.:. + 1]) | join(\"\"); def jsstr: \"\\\"\" + (explode | map(if . == 34 then \"\\\\\\\"\" elif . == 92 then \"\\\\\\\\\" elif . == 8 then \"\\\\b\" elif . == 12 then \"\\\\f\" elif . == 10 then \"\\\\n\" elif . == 13 then \"\\\\r\" elif . == 9 then \"\\\\t\" elif . < 32 then \"\\\\u00\" + hex2 else [.] | implode end) | join(\"\")) + \"\\\"\"; def jsindex: if test(\"\\\\A(?:0|[1-9][0-9]*)\\\\z\") then tonumber < 4294967295 else false end; def jsjson: if type == \"string\" then jsstr elif type == \"number\" then jsnum elif type == \"array\" then \"[\" + (map(jsjson) | join(\",\")) + \"]\" elif type == \"object\" then to_entries as $e | \"{\" + ((($e | map(select(.key | jsindex)) | sort_by(.key | tonumber)) + ($e | map(select(.key | jsindex | not)))) | map((.key | jsstr) + \":\" + (.value | jsjson)) | join(\",\")) + \"}\" else tojson end; def textof: if type == \"string\" then . elif . == null then \"\" else jsjson end; def readtext: if type == \"string\" then (. as $t | (try fromjson catch (\"\\ufffd\" + $t)) as $v | if ($v | type) == \"string\" then $v else . end) elif . == null then null else jsjson end; def readable: if ([.. | numbers | select(isnan or isinfinite)] | length) > 0 then null else . end; def nameless: any(.[]; type != \"object\" or (.field | type) != \"string\" or .field == \"\"); def current($f; $read): if $f == \"title\" then $read.title elif $f == \"body\" then $read.body else ([$read.fieldValues[] | select(.field == $f)] | if length > 0 then .[0].value | textof else null end) end; def replaced: type == \"string\" and (index(\"\\ufffd\") != null); def u16: if . > 65535 then 2 else 1 end; def sentence: gsub(ws + \"+\"; \" \") | jstrim | if (explode | map(u16) | add // 0) <= 400 then . else (explode | reduce .[] as $c ({n: 0, out: [], stop: false}; if .stop then . elif .n + ($c | u16) <= 399 then .n += ($c | u16) | .out += [$c] else (if .n < 399 then .out += [65533] else . end) | .stop = true end) | .out | implode | sub(\" +\\\\z\"; \"\")) + \"…\" end; def check: (.outcome | readtext) as $outcome | (.reason | readtext) as $stated | ($stated // \"\" | jstrim) as $reason | (.proposedFields | readable) as $proposed | (.fieldValues | readable) as $values | (.changes | readable) as $changes | (.error | readable) as $error | if ($outcome | IN(\"saved\", \"no_change\", \"refused\") | not) then [\"invalid-outcome\", \"The write step answered no declared outcome (saved, no_change or refused), so nothing is known to be saved.\"] elif $outcome == \"refused\" then [\"refused\", (if $reason == \"\" then \"The write step refused the edit without a reason; nothing is known to be saved.\" else $reason end)] elif $stated != \"\" then [\"reason-not-empty\", \"The write step answered \" + $outcome + \" but its reason is not empty, so nothing is known to be saved\" + (if $reason != \"\" then \": \" + $reason else \".\" end)] elif ($proposed | type) != \"array\" then [\"proposal-unreadable\", \"The reviewed proposal could not be read, so nothing is known to be saved.\"] elif ($values | type) != \"array\" then [\"field-values-unreadable\", \"The page's field values could not be read, so nothing is known to be saved.\"] elif ($changes | type) != \"array\" then [\"changes-unreadable\", \"The write step's changes could not be read, so nothing is known to be saved.\"] elif ($error | type) != \"object\" or ($error.code | type) != \"string\" then [\"error-unreadable\", \"The read step's error could not be read, so nothing is known to be saved.\"] elif $error.code != \"\" then [\"read-error\", \"The page could not be read (\" + ($error.code | jsstr) + \"), so no edit can be saved.\"] elif ((.nodeStatus | readtext) as $s | $s == \"published\" or $s == \"draft\") | not then [\"status-unknown\", \"The page's status was not read as published or draft, so no edit can be saved.\"] elif ($proposed | nameless) or ($values | nameless) then [\"field-unnamed\", \"A proposed field or a read field value has no field name, so they cannot be compared.\"] elif ($values | map(.field) | (unique | length) != length) then [\"field-named-twice\", \"The page's field values name a field more than once, so they cannot be compared.\"] else {title: (.title | readtext), body: (.body | readtext), fieldValues: $values} as $read | [$proposed[] | current(.field; $read) as $c | (.value | textof) as $v | select((.field | replaced) or ($c | replaced) or ($v | replaced) or $c != $v) | .field] as $differing | if $outcome == \"no_change\" and ($changes | length) > 0 then [\"no-change-with-changes\", \"The write step answered no_change but reported changes, so its answer cannot be trusted.\"] elif $outcome == \"no_change\" and ($differing | length) > 0 then [\"proposal-not-saved\", \"The reviewed proposal changes \" + ($differing | join(\", \")) + \" but the write step saved nothing.\"] elif $outcome == \"saved\" and ($changes | length) == 0 and ($differing | length) > 0 then [\"saved-without-changes\", \"The write step answered saved but reported no change for \" + ($differing | join(\", \")) + \", so nothing is known to be saved.\"] else [\"ok\", \"\"] end end; check | .[0]",
+        "reason": "def ws: \"[\\t\\n\\u000b\\f\\r    -     　﻿]\"; def jstrim: sub(\"\\\\A\" + ws + \"+\"; \"\") | sub(ws + \"+\\\\z\"; \"\"); def zeros($n): if $n > 0 then \"0\" * $n else \"\" end; def jsnum: if . == 0 then \"0\" elif isnan or isinfinite then \"null\" else (if . < 0 then \"-\" else \"\" end) as $sign | ((if . < 0 then -. else . end) + 0 | tostring | ascii_downcase | split(\"e\")) as $p | ($p[0] | split(\".\")) as $m | (if ($p | length) > 1 then ($p[1] | ltrimstr(\"+\") | tonumber) else 0 end) as $x | ($m[0] + ($m[1] // \"\") | capture(\"\\\\A(?<z>0*)(?<r>[0-9]*)\\\\z\")) as $c | ($c.r | sub(\"0+\\\\z\"; \"\")) as $s | ($s | length) as $k | (($m[0] | length) + $x - ($c.z | length)) as $n | $sign + (if $k <= $n and $n <= 21 then $s + zeros($n - $k) elif 0 < $n and $n <= 21 then $s[0:$n] + \".\" + $s[$n:] elif -6 < $n and $n <= 0 then \"0.\" + zeros(-$n) + $s else (($n - 1) as $e | $s[0:1] + (if $k > 1 then \".\" + $s[1:] else \"\" end) + \"e\" + (if $e < 0 then \"-\" else \"+\" end) + ($e | if . < 0 then -. else . end | tostring)) end) end; def hex2: [(. / 16 | floor), (. % 16)] | map(\"0123456789abcdef\"[.:. + 1]) | join(\"\"); def jsstr: \"\\\"\" + (explode | map(if . == 34 then \"\\\\\\\"\" elif . == 92 then \"\\\\\\\\\" elif . == 8 then \"\\\\b\" elif . == 12 then \"\\\\f\" elif . == 10 then \"\\\\n\" elif . == 13 then \"\\\\r\" elif . == 9 then \"\\\\t\" elif . < 32 then \"\\\\u00\" + hex2 else [.] | implode end) | join(\"\")) + \"\\\"\"; def jsindex: if test(\"\\\\A(?:0|[1-9][0-9]*)\\\\z\") then tonumber < 4294967295 else false end; def jsjson: if type == \"string\" then jsstr elif type == \"number\" then jsnum elif type == \"array\" then \"[\" + (map(jsjson) | join(\",\")) + \"]\" elif type == \"object\" then to_entries as $e | \"{\" + ((($e | map(select(.key | jsindex)) | sort_by(.key | tonumber)) + ($e | map(select(.key | jsindex | not)))) | map((.key | jsstr) + \":\" + (.value | jsjson)) | join(\",\")) + \"}\" else tojson end; def textof: if type == \"string\" then . elif . == null then \"\" else jsjson end; def readtext: if type == \"string\" then (. as $t | (try fromjson catch (\"\\ufffd\" + $t)) as $v | if ($v | type) == \"string\" then $v else . end) elif . == null then null else jsjson end; def readable: if ([.. | numbers | select(isnan or isinfinite)] | length) > 0 then null else . end; def nameless: any(.[]; type != \"object\" or (.field | type) != \"string\" or .field == \"\"); def current($f; $read): if $f == \"title\" then $read.title elif $f == \"body\" then $read.body else ([$read.fieldValues[] | select(.field == $f)] | if length > 0 then .[0].value | textof else null end) end; def replaced: type == \"string\" and (index(\"\\ufffd\") != null); def u16: if . > 65535 then 2 else 1 end; def sentence: gsub(ws + \"+\"; \" \") | jstrim | if (explode | map(u16) | add // 0) <= 400 then . else (explode | reduce .[] as $c ({n: 0, out: [], stop: false}; if .stop then . elif .n + ($c | u16) <= 399 then .n += ($c | u16) | .out += [$c] else (if .n < 399 then .out += [65533] else . end) | .stop = true end) | .out | implode | sub(\" +\\\\z\"; \"\")) + \"…\" end; def check: (.outcome | readtext) as $outcome | (.reason | readtext) as $stated | ($stated // \"\" | jstrim) as $reason | (.proposedFields | readable) as $proposed | (.fieldValues | readable) as $values | (.changes | readable) as $changes | (.error | readable) as $error | if ($outcome | IN(\"saved\", \"no_change\", \"refused\") | not) then [\"invalid-outcome\", \"The write step answered no declared outcome (saved, no_change or refused), so nothing is known to be saved.\"] elif $outcome == \"refused\" then [\"refused\", (if $reason == \"\" then \"The write step refused the edit without a reason; nothing is known to be saved.\" else $reason end)] elif $stated != \"\" then [\"reason-not-empty\", \"The write step answered \" + $outcome + \" but its reason is not empty, so nothing is known to be saved\" + (if $reason != \"\" then \": \" + $reason else \".\" end)] elif ($proposed | type) != \"array\" then [\"proposal-unreadable\", \"The reviewed proposal could not be read, so nothing is known to be saved.\"] elif ($values | type) != \"array\" then [\"field-values-unreadable\", \"The page's field values could not be read, so nothing is known to be saved.\"] elif ($changes | type) != \"array\" then [\"changes-unreadable\", \"The write step's changes could not be read, so nothing is known to be saved.\"] elif ($error | type) != \"object\" or ($error.code | type) != \"string\" then [\"error-unreadable\", \"The read step's error could not be read, so nothing is known to be saved.\"] elif $error.code != \"\" then [\"read-error\", \"The page could not be read (\" + ($error.code | jsstr) + \"), so no edit can be saved.\"] elif ((.nodeStatus | readtext) as $s | $s == \"published\" or $s == \"draft\") | not then [\"status-unknown\", \"The page's status was not read as published or draft, so no edit can be saved.\"] elif ($proposed | nameless) or ($values | nameless) then [\"field-unnamed\", \"A proposed field or a read field value has no field name, so they cannot be compared.\"] elif ($values | map(.field) | (unique | length) != length) then [\"field-named-twice\", \"The page's field values name a field more than once, so they cannot be compared.\"] else {title: (.title | readtext), body: (.body | readtext), fieldValues: $values} as $read | [$proposed[] | current(.field; $read) as $c | (.value | textof) as $v | select((.field | replaced) or ($c | replaced) or ($v | replaced) or $c != $v) | .field] as $differing | if $outcome == \"no_change\" and ($changes | length) > 0 then [\"no-change-with-changes\", \"The write step answered no_change but reported changes, so its answer cannot be trusted.\"] elif $outcome == \"no_change\" and ($differing | length) > 0 then [\"proposal-not-saved\", \"The reviewed proposal changes \" + ($differing | join(\", \")) + \" but the write step saved nothing.\"] elif $outcome == \"saved\" and ($changes | length) == 0 and ($differing | length) > 0 then [\"saved-without-changes\", \"The write step answered saved but reported no change for \" + ($differing | join(\", \")) + \", so nothing is known to be saved.\"] else [\"ok\", \"\"] end end; check | if .[0] == \"ok\" then \"\" else .[1] | sentence end"
+      },
+      "llm_config": null,
+      "retry": false,
+      "component_plugin_name": "NodesPlugin",
+      "component_plugin_version": "26.1.0"
+    },
+    "outcome_branch": {
+      "component_type": "BranchingNode",
+      "id": "outcome_branch",
+      "name": "Go on only with an outcome that holds",
+      "metadata": {
+        "cinatra": {
+          "riskClass": "read_only",
+          "requiresApproval": false,
+          "description": "ok goes on to emit_output with the write step's own nodeId, changes and reason; every other verdict, and any value that is not exactly ok, goes to outcome_refuse_run, which fails the run with the check's sentence."
+        }
+      },
+      "inputs": [
+        {
+          "title": "verdict",
+          "type": "string"
+        }
+      ],
+      "outputs": [],
+      "branches": [
+        "default",
+        "ok"
+      ],
+      "mapping": {
+        "ok": "ok"
+      }
+    },
+    "outcome_refuse_run": {
+      "component_type": "ApiNode",
+      "id": "outcome_refuse_run",
+      "name": "Fail the run with the check's sentence",
+      "url": "{{CINATRA_BASE_URL}}/api/agents/passthrough",
+      "http_method": "POST",
+      "data": {
+        "tool": "run_refuse",
+        "input": {
+          "sentence": "{{ sentence }}"
+        },
+        "agent_run_id": "{{ cinatra_run_id }}"
+      },
+      "inputs": [
+        {
+          "title": "sentence",
+          "type": "string",
+          "default": "The write step's outcome could not be checked, so nothing is known to be saved."
         },
         {
           "title": "cinatra_run_id",
@@ -1644,7 +1858,29 @@
           "riskClass": "read_only",
           "requiresApproval": false,
           "packageName": "@cinatra-ai/drupal-agent",
-          "description": "The agent settles the write step's outcome against the reviewed proposal and the read: a refused outcome, or an answer the proposal and the read do not support, ends the run as failed."
+          "description": "Calls the application's run_refuse with the outcome check's sentence. The application answers it as a refusal, so this step fails and the run ends as failed with that sentence, as it did when the former tool module refused. It reads and writes nothing."
+        }
+      }
+    },
+    "outcome_refused": {
+      "component_type": "OutputMessageNode",
+      "id": "outcome_refused",
+      "name": "Emit the refusal as agent message",
+      "inputs": [
+        {
+          "title": "nodeId",
+          "type": "string"
+        },
+        {
+          "title": "reason",
+          "type": "string"
+        }
+      ],
+      "message": "{# {{ nodeId }} {{ reason }} #}{\"nodeId\":{{ nodeId | tojson }},\"changes\":[],\"reason\":{{ reason | tojson }}}",
+      "metadata": {
+        "cinatra": {
+          "purpose": "plain-language-ending-of-a-write-outcome-that-does-not-hold",
+          "description": "Reached only if outcome_refuse_run does not fail the run: the JSON answer with an empty changes list and the check's sentence as its non-empty reason, so nothing reads it as a successful edit."
         }
       }
     },
