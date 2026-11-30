@@ -9,12 +9,15 @@
 // to a jq extract step (outcome_check) as one JSON text; the extract step makes
 // the checks in order and answers a verdict and a sentence; a branch
 // (outcome_branch) goes on to emit_output only for the exact verdict `ok`, and
-// every other verdict, and its default, ends the run through outcome_refused:
-// the same JSON answer, with the sentence as its non-empty reason. The end
-// node's `reason` is the check's: empty after an outcome that holds, the
-// sentence after one that does not. The check runs after the write: it never
-// prevents a write. (The flow language has no step that fails a run, so a
-// refusal now ends the run normally, with a reason that says so.)
+// every other verdict, and its default, goes to outcome_refuse_run: a call of
+// the application's run_refuse with the sentence, which the application answers
+// as a refusal, so the step fails and the RUN FAILS with that sentence, as it
+// did when the former tool module refused. Only if that call did not fail would
+// the fallback message outcome_refused follow: the JSON answer with an empty
+// changes list and the sentence as its non-empty reason. The end node's
+// `reason` is the check's: empty after an outcome that holds, the sentence
+// after one that does not. The check runs after the write: it never prevents a
+// write.
 //
 // The cases run the flow's real steps: they render the template step the way
 // the runtime renders it (Jinja's `tojson`: sorted keys, ASCII only, `<`, `>`,
@@ -38,6 +41,7 @@ const OUTCOMES = ["saved", "no_change", "refused"];
 const WRAP = "outcome_check_wrap";
 const CHECK = "outcome_check";
 const BRANCH = "outcome_branch";
+const REFUSE_RUN = "outcome_refuse_run";
 const REFUSED = "outcome_refused";
 const EMIT = "emit_output";
 const KEYS = ["outcome", "reason", "changes", "proposedFields", "title", "body", "fieldValues", "error", "nodeStatus"];
@@ -150,7 +154,7 @@ const DIFF = [{ field: "title", before: "Opening hours", after: "Opening hours a
  */
 function runAfterWrite(answer, { proposedFields = PROPOSAL, read = READ } = {}) {
   const load = { nodeId: "3", outcome: "", reason: "", changes: [], ...answer };
-  const sources = { load_node: load, compose_change: { proposedFields }, read_node: read };
+  const sources = { start: { cinatra_run_id: "run-1" }, load_node: load, compose_change: { proposedFields }, read_node: read };
   const wrapInputs = {};
   for (const input of parts[WRAP].inputs) {
     const edge = oas.data_flow_connections.find((e) => e.destination_node.$component_ref === WRAP && e.destination_input === input.title);
@@ -168,8 +172,54 @@ function runAfterWrite(answer, { proposedFields = PROPOSAL, read = READ } = {}) 
         .filter((e) => e.destination_node.$component_ref === node)
         .map((e) => [e.destination_input, outputsOf[e.source_node.$component_ref][e.source_output]]),
     );
+  if (next === REFUSE_RUN) {
+    // The call raises (the application answers run_refuse as a refusal), so the run fails
+    // here with the sentence. The message after it is only the fallback for a call that did not raise.
+    const call = renderData(parts[REFUSE_RUN].data, inputsOf(REFUSE_RUN));
+    const fallback = oas.control_flow_connections.find((e) => e.from_node.$component_ref === REFUSE_RUN).to_node.$component_ref;
+    const message = JSON.parse(renderMessage(parts[fallback], inputsOf(fallback)));
+    return { verdict: checked.verdict, sentence: checked.reason, next, call, fallback, message, end: inputsOf("end") };
+  }
   const message = JSON.parse(renderMessage(parts[next], inputsOf(next)));
   return { verdict: checked.verdict, sentence: checked.reason, next, message, end: inputsOf("end") };
+}
+
+/** Fills the `{{ name }}` slots of an ApiNode's call data from its inputs. */
+function renderData(value, inputs) {
+  if (typeof value === "string") {
+    return value.replace(/\{\{\s*([A-Za-z_][A-Za-z0-9_]*)\s*\}\}/g, (_m, name) => {
+      assert.ok(Object.hasOwn(inputs, name), `the slot ${name} has an input`);
+      return String(inputs[name]);
+    });
+  }
+  if (Array.isArray(value)) return value.map((v) => renderData(v, inputs));
+  if (value && typeof value === "object") return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, renderData(v, inputs)]));
+  return value;
+}
+
+/**
+ * The application's bounds for a refusal sentence on the module road
+ * (moduleRefusalSentenceIssue, cinatra src/lib/extension-tool-dispatch.ts, at
+ * the commit that adds run_refuse). A sentence inside them is repeated; one
+ * outside them still fails the run, with a fixed sentence.
+ */
+function sentenceIssue(sentence) {
+  if (typeof sentence !== "string") return "not a string";
+  const text = sentence.trim();
+  if (text === "") return "empty";
+  if (text.length > 400) return "too long";
+  if (/[\r\n\u2028\u2029]/.test(text)) return "line break";
+  if (/\.(?:[cm]?js|tsx?|jsx):\d+(?::\d+)?/.test(text)) return "source position";
+  if (/\bfile:\//i.test(text) || /\b[A-Za-z]:[\\/]/.test(text) || /node_modules/.test(text) || /(?:^|[\s"'`(\[])(?:~|\.{1,2})?\/\S*\//.test(text)) return "path";
+  if (
+    /sk-ant-[A-Za-z0-9_-]+/.test(text) ||
+    /sk-[A-Za-z0-9_-]{16,}/.test(text) ||
+    /\b(?:AIza|ya29\.)[A-Za-z0-9_.-]+/.test(text) ||
+    /(?:authorization|x-api-key|api[_-]?key|bearer)\s*[:=]\s*\S+/i.test(text) ||
+    /\bbearer\s+(?=[A-Za-z0-9._~+/-]*(?:\d|[A-Za-z0-9]\.[A-Za-z0-9]))[A-Za-z0-9._~+/-]{8,}/i.test(text) ||
+    /[A-Za-z0-9_-]{40,}/.test(text)
+  ) return "secret shape";
+  return null;
 }
 
 /** The module's former sentence rule: one line, at most 400 characters. */
@@ -188,16 +238,18 @@ function assertHolds(run) {
 /** A refusal: the verdict, the exact sentence, the closing answer and the end all say so. */
 function assertRefused(run, verdict, sentence) {
   assert.equal(run.verdict, verdict);
-  assert.equal(run.next, REFUSED, "a refusal ends through the refusal message");
+  assert.equal(run.next, REFUSE_RUN, "a refusal goes to the step that fails the run");
+  assert.deepEqual(run.call, { tool: "run_refuse", input: { sentence: run.sentence }, agent_run_id: "run-1" }, "the run fails with exactly the sentence");
+  assert.equal(run.fallback, REFUSED);
   if (typeof sentence === "string") assert.equal(run.sentence, sentence);
   else if (sentence instanceof RegExp) assert.match(run.sentence, sentence);
   assert.ok(run.sentence.trim().length > 0, "the sentence is never empty");
   assert.ok(run.sentence.length <= 400, "the sentence stays within 400 characters");
   assert.doesNotMatch(run.sentence, /[\r\n\u2028\u2029]/, "the sentence is one line");
-  assert.equal(run.message.reason, run.sentence, "the closing answer carries the sentence as its reason");
-  assert.equal(run.end.reason, run.sentence, "the end reason is the sentence");
+  assert.equal(run.message.reason, run.sentence, "the fallback answer carries the sentence as its reason");
+  assert.deepEqual(run.message.changes, [], "the fallback answer carries no changes");
   assert.equal(run.message.nodeId, run.end.nodeId);
-  assert.deepEqual(run.message.changes, run.end.changes);
+  assert.equal(run.end.reason, run.sentence, "the end reason is the sentence");
 }
 
 const S = {
@@ -251,18 +303,30 @@ test("O2 the write step's prompt gives no literal no-change answer as its defaul
 test("O3 the check follows the write step as flow steps, reads its outcome, the reviewed proposal and the read, and the pack runs no code", () => {
   const road = oas.nodes.map((n) => n.$component_ref);
   const at = road.indexOf("load_node");
-  assert.deepEqual(road.slice(at, at + 7), ["load_node", WRAP, CHECK, BRANCH, REFUSED, EMIT, "end"]);
+  assert.deepEqual(road.slice(at, at + 8), ["load_node", WRAP, CHECK, BRANCH, REFUSE_RUN, REFUSED, EMIT, "end"]);
   assert.deepEqual(controlFrom("load_node"), [WRAP], "the write step's one way on is the check");
   assert.deepEqual(controlFrom(WRAP), [CHECK]);
   assert.deepEqual(controlFrom(CHECK), [BRANCH]);
-  assert.deepEqual(controlFrom(BRANCH), [`default:${REFUSED}`, `ok:${EMIT}`]);
+  assert.deepEqual(controlFrom(BRANCH), [`default:${REFUSE_RUN}`, `ok:${EMIT}`]);
+  assert.deepEqual(controlFrom(REFUSE_RUN), [REFUSED]);
   assert.deepEqual(controlFrom(REFUSED), ["end"]);
+  // Nothing but the ok branch reaches the answer of an outcome that holds.
+  assert.deepEqual(
+    oas.control_flow_connections.filter((e) => e.to_node.$component_ref === EMIT).map((e) => `${e.from_node.$component_ref}:${e.from_branch}`),
+    [`${BRANCH}:ok`],
+  );
   assert.deepEqual(controlFrom(EMIT), ["end"]);
 
   assert.equal(parts[WRAP].component_type, "PluginTemplateNode");
   assert.equal(parts[CHECK].component_type, "PluginExtractNode");
   assert.equal(parts[BRANCH].component_type, "BranchingNode");
   assert.equal(parts[REFUSED].component_type, "OutputMessageNode");
+  const refuse = parts[REFUSE_RUN];
+  assert.equal(refuse.component_type, "ApiNode");
+  assert.equal(refuse.url, "{{CINATRA_BASE_URL}}/api/agents/passthrough");
+  assert.equal(refuse.http_method, "POST");
+  assert.deepEqual(refuse.data, { tool: "run_refuse", input: { sentence: "{{ sentence }}" }, agent_run_id: "{{ cinatra_run_id }}" });
+  assert.equal(refuse.metadata.cinatra.riskClass, "read_only");
   for (const id of [WRAP, CHECK, BRANCH]) assert.equal(parts[id].metadata.cinatra.riskClass, "read_only");
   assert.deepEqual(parts[BRANCH].mapping, { ok: "ok" }, "only the exact verdict ok goes on");
   assert.deepEqual([...parts[BRANCH].branches].sort(), ["default", "ok"]);
@@ -285,10 +349,15 @@ test("O3 the check follows the write step as flow steps, reads its outcome, the 
   ]);
   assert.deepEqual(edgesInto(CHECK), ["outcome_check_wrap.output->text"]);
   assert.deepEqual(edgesInto(BRANCH), ["outcome_check.verdict->verdict"]);
-  assert.deepEqual(edgesInto(REFUSED), ["load_node.changes->changes", "load_node.nodeId->nodeId", "outcome_check.reason->reason"]);
+  assert.deepEqual(edgesInto(REFUSE_RUN), ["outcome_check.reason->sentence", "start.cinatra_run_id->cinatra_run_id"]);
+  assert.deepEqual(edgesInto(REFUSED), ["load_node.nodeId->nodeId", "outcome_check.reason->reason"]);
   assert.deepEqual(edgesInto(EMIT), ["load_node.changes->changes", "load_node.nodeId->nodeId", "load_node.reason->reason"]);
   assert.deepEqual(edgesInto("end"), ["load_node.changes->changes", "load_node.nodeId->nodeId", "outcome_check.reason->reason"]);
-  assert.equal(parts[REFUSED].message, parts[EMIT].message, "the refusal answers in the same JSON shape");
+  assert.equal(
+    parts[REFUSED].message,
+    parts[EMIT].message.replace("{{ changes }} ", "").replace('{{ changes | tojson }}', "[]"),
+    "the fallback answers in the same JSON shape, with no changes",
+  );
 
   // Every value reaches the check as JSON; the five text inputs as the JSON text of their JSON text.
   const template = parts[WRAP].template.replace(/\{#[\s\S]*?#\}/g, "");
@@ -344,11 +413,10 @@ test("O8 a failed read or an undeclared outcome ends as a refusal", () => {
   }
 });
 
-test("O9 the README says how a refused edit, or a reviewed change that saved nothing, ends the run", () => {
+test("O9 the README says a refused edit, or a reviewed change that saved nothing, ends the run as failed", () => {
   const readme = readFileSync(new URL("../README.md", import.meta.url), "utf8");
-  assert.match(readme, /A refused edit ends the run with its `reason`/);
-  assert.match(readme, /a reviewed change that saved nothing ends with a non-empty `reason`, never as an empty diff/);
-  assert.doesNotMatch(readme, /ends the run as failed/);
+  assert.match(readme, /A refused edit ends the run as failed with the reason/);
+  assert.match(readme, /a reviewed change that saved nothing ends the run as failed, never as an empty diff/);
   assert.doesNotMatch(readme, /Empty `changes` and empty `reason` mean no field diff/);
   assert.doesNotMatch(readme, /Refusal writes no content/, "a refusal after writer dispatch may leave a draft");
   assert.match(readme, /A refusal after dispatch may leave a draft/);
@@ -518,4 +586,47 @@ test("O22 the extract step's output defaults: a text the programs cannot read ta
   }
   assert.deepEqual(out, { verdict: "", reason: FALLBACK });
   assert.equal(Object.hasOwn(parts[BRANCH].mapping, out.verdict), false, "the empty verdict takes the default branch");
+});
+
+test("O23 a compared value or field name that reads as U+FFFD always differs (a lone surrogate reads as U+FFFD)", () => {
+  const compare = (readValue, proposedValue, outcome = "no_change") =>
+    runAfterWrite({ outcome }, { proposedFields: [{ field: "f", value: proposedValue }], read: { ...READ, fieldValues: [{ field: "f", value: readValue }] } });
+  assertRefused(compare("\udc00", "�"), "proposal-not-saved", S.notSaved(["f"]));
+  assertRefused(compare("�", "\udc00"), "proposal-not-saved", S.notSaved(["f"]));
+  // Fail closed: U+FFFD on both sides differs.
+  assertRefused(compare("�", "�"), "proposal-not-saved", S.notSaved(["f"]));
+  assertRefused(compare("\udc00", "�", "saved"), "saved-without-changes", S.savedEmpty(["f"]));
+  assertRefused(
+    runAfterWrite({ outcome: "no_change" }, { proposedFields: [{ field: "\udc00", value: "v" }], read: { ...READ, fieldValues: [{ field: "\udc01", value: "v" }] } }),
+    "proposal-not-saved",
+    S.notSaved(["�"]),
+  );
+  assertRefused(
+    runAfterWrite({ outcome: "no_change" }, { proposedFields: [{ field: "title", value: "�" }], read: { ...READ, title: "\udc00" } }),
+    "proposal-not-saved",
+    S.notSaved(["title"]),
+  );
+  // A lone high surrogate in a list makes the check's text unreadable for jq: the fallback refusal.
+  assertRefused(compare("\ud800", "\ud800"), "", FALLBACK);
+});
+
+test("O24 every sentence the check can answer stays within the module road's bounds when the quoted text does", () => {
+  // The fixed sentences and the fallback pass the bounds.
+  for (const fixed of [...Object.values(S).filter((v) => typeof v === "string"), FALLBACK]) assert.equal(sentenceIssue(fixed), null, fixed);
+  // Sentences that quote model-written text pass when that text passes; the former module
+  // sent the same text through the same bounds.
+  const runs = [
+    runAfterWrite({ outcome: "refused", reason: "xy ".repeat(200) }),
+    runAfterWrite({ outcome: "refused", reason: "line one\nline two three" }),
+    runAfterWrite({ outcome: "saved", reason: "r ".repeat(300) }, { proposedFields: [] }),
+    runAfterWrite({ outcome: "no_change" }, { proposedFields: Array.from({ length: 60 }, (_, i) => ({ field: `field_${i}`, value: "v" })), read: { ...READ, fieldValues: [] } }),
+    runAfterWrite({ outcome: "no_change" }, { proposedFields: [], read: { ...READ, error: { code: "timeout", message: "" } } }),
+  ];
+  for (const run of runs) assert.equal(sentenceIssue(run.sentence), null, run.sentence);
+  // Text that breaks a bound is passed on unchanged, exactly as the module passed it; the
+  // application then answers its fixed failure and the run still fails.
+  const pathy = runAfterWrite({ outcome: "refused", reason: "see /etc/site/config" });
+  assert.equal(pathy.sentence, "see /etc/site/config");
+  assert.equal(sentenceIssue(pathy.sentence), "path");
+  assert.equal(pathy.next, REFUSE_RUN);
 });
