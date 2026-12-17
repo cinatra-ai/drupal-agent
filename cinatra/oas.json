@@ -1621,6 +1621,12 @@
               ]
             }
           ],
+          "tools": [
+            "drupal_node_get",
+            "drupal_node_update",
+            "drupal_node_create_draft_revision",
+            "drupal_node_publish"
+          ],
           "requiresApproval": false,
           "packageName": "@cinatra-ai/drupal-agent"
         }
