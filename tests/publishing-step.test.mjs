@@ -24,6 +24,7 @@ import { fileURLToPath } from "node:url";
 import path from "node:path";
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
+const pkg = JSON.parse(readFileSync(path.join(root, "package.json"), "utf8"));
 const oas = JSON.parse(readFileSync(path.join(root, "cinatra", "oas.json"), "utf8"));
 const parts = oas.$referenced_components;
 
@@ -81,6 +82,20 @@ test("the write step is the one step that names a site write tool", () => {
     const callers = topLevelIds().filter((id) => JSON.stringify(parts[id]).includes(tool));
     assert.deepEqual(callers, [WRITE_STEP], `${tool} is named by the write step only`);
   }
+});
+
+// The application uses the person's release only for a tool the step lists, and
+// offers the step's model no other tool. So the list holds each Drupal tool the
+// step's instructions name, and nothing else.
+test("the write step lists exactly the tools its instructions name", () => {
+  const { tools } = cinatraOf(parts[WRITE_STEP]);
+  assert.ok(Array.isArray(tools), "the write step declares metadata.cinatra.tools");
+  assert.equal(new Set(tools).size, tools.length, "no tool is listed twice");
+  const named = new Set(JSON.stringify(parts[WRITE_STEP].data).match(/\bdrupal_node_[a-z_]+/g));
+  assert.deepEqual([...tools].sort(), [...named].sort());
+  for (const tool of SITE_WRITE_TOOLS) assert.ok(tools.includes(tool), `${tool} is listed`);
+  const consumed = pkg.cinatra.consumes.map((entry) => entry.primitive);
+  for (const tool of tools) assert.ok(consumed.includes(tool), `${tool} is in the package's consumes list`);
 });
 
 test("the publish card shows the site, the node, its current title and the fields to write", () => {
