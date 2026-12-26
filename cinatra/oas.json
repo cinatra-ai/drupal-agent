@@ -88,6 +88,21 @@
       "$component_ref": "compose_change"
     },
     {
+      "$component_ref": "proposal_check_wrap"
+    },
+    {
+      "$component_ref": "proposal_check"
+    },
+    {
+      "$component_ref": "proposal_branch"
+    },
+    {
+      "$component_ref": "proposal_refuse_run"
+    },
+    {
+      "$component_ref": "proposal_refused"
+    },
+    {
       "$component_ref": "file_page"
     },
     {
@@ -144,12 +159,74 @@
     },
     {
       "component_type": "ControlFlowEdge",
-      "name": "compose_change_to_file_page",
+      "name": "compose_change_to_proposal_check_wrap",
       "from_node": {
         "$component_ref": "compose_change"
       },
       "to_node": {
+        "$component_ref": "proposal_check_wrap"
+      }
+    },
+    {
+      "component_type": "ControlFlowEdge",
+      "name": "proposal_check_wrap_to_proposal_check",
+      "from_node": {
+        "$component_ref": "proposal_check_wrap"
+      },
+      "to_node": {
+        "$component_ref": "proposal_check"
+      }
+    },
+    {
+      "component_type": "ControlFlowEdge",
+      "name": "proposal_check_to_proposal_branch",
+      "from_node": {
+        "$component_ref": "proposal_check"
+      },
+      "to_node": {
+        "$component_ref": "proposal_branch"
+      }
+    },
+    {
+      "component_type": "ControlFlowEdge",
+      "name": "proposal_branch_ok_to_file_page",
+      "from_node": {
+        "$component_ref": "proposal_branch"
+      },
+      "from_branch": "ok",
+      "to_node": {
         "$component_ref": "file_page"
+      }
+    },
+    {
+      "component_type": "ControlFlowEdge",
+      "name": "proposal_branch_default_to_proposal_refuse_run",
+      "from_node": {
+        "$component_ref": "proposal_branch"
+      },
+      "from_branch": "default",
+      "to_node": {
+        "$component_ref": "proposal_refuse_run"
+      }
+    },
+    {
+      "component_type": "ControlFlowEdge",
+      "name": "proposal_refuse_run_to_proposal_refused",
+      "from_node": {
+        "$component_ref": "proposal_refuse_run"
+      },
+      "to_node": {
+        "$component_ref": "proposal_refused"
+      }
+    },
+    {
+      "component_type": "ControlFlowEdge",
+      "name": "proposal_refused_to_end",
+      "from_node": {
+        "$component_ref": "proposal_refused"
+      },
+      "to_node": {
+        "$component_ref": "end"
       }
     },
     {
@@ -385,6 +462,78 @@
         "$component_ref": "compose_change"
       },
       "destination_input": "agent_run_id"
+    },
+    {
+      "component_type": "DataFlowEdge",
+      "name": "compose_change_to_proposal_check_wrap_proposedFields",
+      "source_node": {
+        "$component_ref": "compose_change"
+      },
+      "source_output": "proposedFields",
+      "destination_node": {
+        "$component_ref": "proposal_check_wrap"
+      },
+      "destination_input": "proposedFields"
+    },
+    {
+      "component_type": "DataFlowEdge",
+      "name": "read_node_to_proposal_check_wrap_fieldValues",
+      "source_node": {
+        "$component_ref": "read_node"
+      },
+      "source_output": "fieldValues",
+      "destination_node": {
+        "$component_ref": "proposal_check_wrap"
+      },
+      "destination_input": "fieldValues"
+    },
+    {
+      "component_type": "DataFlowEdge",
+      "name": "proposal_check_wrap_to_proposal_check_text",
+      "source_node": {
+        "$component_ref": "proposal_check_wrap"
+      },
+      "source_output": "output",
+      "destination_node": {
+        "$component_ref": "proposal_check"
+      },
+      "destination_input": "text"
+    },
+    {
+      "component_type": "DataFlowEdge",
+      "name": "proposal_check_to_proposal_branch_verdict",
+      "source_node": {
+        "$component_ref": "proposal_check"
+      },
+      "source_output": "verdict",
+      "destination_node": {
+        "$component_ref": "proposal_branch"
+      },
+      "destination_input": "verdict"
+    },
+    {
+      "component_type": "DataFlowEdge",
+      "name": "start_cinatra_run_id_to_proposal_refuse_run_cinatra_run_id",
+      "source_node": {
+        "$component_ref": "start"
+      },
+      "source_output": "cinatra_run_id",
+      "destination_node": {
+        "$component_ref": "proposal_refuse_run"
+      },
+      "destination_input": "cinatra_run_id"
+    },
+    {
+      "component_type": "DataFlowEdge",
+      "name": "start_to_proposal_refused_nodeId",
+      "source_node": {
+        "$component_ref": "start"
+      },
+      "source_output": "nodeId",
+      "destination_node": {
+        "$component_ref": "proposal_refused"
+      },
+      "destination_input": "nodeId"
     },
     {
       "component_type": "DataFlowEdge",
@@ -1072,7 +1221,7 @@
       "data": {
         "agent_id": "drupal-agent",
         "toolbox_ids": [],
-        "system": "You are the Drupal change composer. No toolbox joins this turn: Do NOT call any MCP tool. You receive the node's current values as the read step answered them and the user's `instructions`, and you fill three declared output fields: `pageTitle`, `proposedFields` and `pageForm`. You write nothing to the site.\n\n## Rules\n\n1. Apply only changes explicitly requested. Do not touch fields not mentioned by the user.\n2. Compare every requested change (each instruction, or each reviewer finding on a repair-shaped task) against the values the read step answered. A field whose requested value already EXACTLY equals its current value needs no change; a request or finding too vague to translate into a concrete field change safely is not actionable (Rule 1 — never guess).\n3. Repair-shaped tasks: when `instructions` describe reviewer findings on a change already proposed for this node, the findings ARE the request. If a finding names a specific field or region (e.g. \"the title\", \"the second paragraph\"), scope your change to that field. Apply only what the findings ask for.\n\n## What each output field holds\n\n- `pageTitle` — the node's title as read.\n- `proposedFields` — one item per field the change touches: `field` is `title`, `body` or a `field_` name the read returned, and `value` is the complete new value of that field (for `body`, the complete new source markup). No item for a field the change does not touch, and never an empty value for a field the instructions did not ask to change.\n- `pageForm` — the page snapshot's content form, by the rules below.\n\n## The page form\n\n- `cinatraCmsPage` is 1 and `system` is \"drupal\".\n- `page.title` is the title as read. `page.address` is the `address` the read step answered, or null when it is empty. `page.cmsAddress` is that address followed by `/edit`, or null when the address is empty. The form has no `readAt` key.\n- `excerpts` lists the changed blocks in page order, ONE entry per changed block and none for an unchanged one. `region` is the field the block lives in (`title`, `body` or the `field_` name).\n- The title is one block: region `title`, position 0, kind `heading`, level 1.\n- The value of every other field is split into its top-level blocks in document order by ONE rule: a heading element h1 to h6 is kind `heading` with its level; a paragraph is kind `paragraph`; every item of a list is its own block of kind `list-item`; a value without markup is one paragraph block at position 0. `level` is null for a block that is not a heading.\n- `position` is the block's zero-based index inside its region.\n- `published` is the block's plain words as read and `proposed` its plain words after the change, with every markup tag removed. An added block has `published` '' and a removed block `proposed` ''.\n- A read that failed (the read step's `error.code` is not empty) or a change that touches nothing answers `excerpts` [] and `proposedFields` [].\n\n## Example\n\nThe title and two blocks of the body change; every other block stays as it is:\n\n--- example form begin ---\n{\"cinatraCmsPage\":1,\"system\":\"drupal\",\"page\":{\"title\":\"Opening hours\",\"address\":\"https://www.example.org/node/7\",\"cmsAddress\":\"https://www.example.org/node/7/edit\"},\"excerpts\":[{\"region\":\"title\",\"position\":0,\"kind\":\"heading\",\"level\":1,\"published\":\"Opening hours\",\"proposed\":\"Opening hours and holidays\"},{\"region\":\"body\",\"position\":1,\"kind\":\"paragraph\",\"level\":null,\"published\":\"We open at nine on weekdays.\",\"proposed\":\"We open at eight on weekdays.\"},{\"region\":\"body\",\"position\":3,\"kind\":\"list-item\",\"level\":null,\"published\":\"Saturday: closed\",\"proposed\":\"Saturday: ten to two\"}]}\n--- example form end ---\n\n## How inputs arrive\n\nInputs are injected via the flow conversation history. Read `instructions`, `title`, `body`, `fieldValues`, `address` and `error` from the most recent user message.",
+        "system": "You are the Drupal change composer. No toolbox joins this turn: Do NOT call any MCP tool. You receive the node's current values as the read step answered them and the user's `instructions`, and you fill three declared output fields: `pageTitle`, `proposedFields` and `pageForm`. You write nothing to the site.\n\n## Rules\n\n1. Apply only changes explicitly requested. Do not touch fields not mentioned by the user.\n2. Compare every requested change (each instruction, or each reviewer finding on a repair-shaped task) against the values the read step answered. A field whose requested value already EXACTLY equals its current value needs no change; a request or finding too vague to translate into a concrete field change safely is not actionable (Rule 1 — never guess).\n3. Repair-shaped tasks: when `instructions` describe reviewer findings on a change already proposed for this node, the findings ARE the request. If a finding names a specific field or region (e.g. \"the title\", \"the second paragraph\"), scope your change to that field. Apply only what the findings ask for.\n\n## What each output field holds\n\n- `pageTitle` — the node's title as read.\n- `proposedFields` — List each changed field at most once. For `field`, use only `title`, `body` or a `field_` name the read returned. `value` is the complete new value of that field (for `body`, the complete new source markup). No item for a field the change does not touch, and never an empty value for a field the instructions did not ask to change.\n- `pageForm` — the page snapshot's content form, by the rules below.\n\n## The page form\n\n- `cinatraCmsPage` is 1 and `system` is \"drupal\".\n- `page.title` is the title as read. `page.address` is the `address` the read step answered, or null when it is empty. `page.cmsAddress` is that address followed by `/edit`, or null when the address is empty. The form has no `readAt` key.\n- `excerpts` lists the changed blocks in page order, ONE entry per changed block and none for an unchanged one. `region` is the field the block lives in (`title`, `body` or the `field_` name).\n- The title is one block: region `title`, position 0, kind `heading`, level 1.\n- The value of every other field is split into its top-level blocks in document order by ONE rule: a heading element h1 to h6 is kind `heading` with its level; a paragraph is kind `paragraph`; every item of a list is its own block of kind `list-item`; a value without markup is one paragraph block at position 0. `level` is null for a block that is not a heading.\n- `position` is the block's zero-based index inside its region.\n- `published` is the block's plain words as read and `proposed` its plain words after the change, with every markup tag removed. An added block has `published` '' and a removed block `proposed` ''.\n- A read that failed (the read step's `error.code` is not empty) or a change that touches nothing answers `excerpts` [] and `proposedFields` [].\n\n## Example\n\nThe title and two blocks of the body change; every other block stays as it is:\n\n--- example form begin ---\n{\"cinatraCmsPage\":1,\"system\":\"drupal\",\"page\":{\"title\":\"Opening hours\",\"address\":\"https://www.example.org/node/7\",\"cmsAddress\":\"https://www.example.org/node/7/edit\"},\"excerpts\":[{\"region\":\"title\",\"position\":0,\"kind\":\"heading\",\"level\":1,\"published\":\"Opening hours\",\"proposed\":\"Opening hours and holidays\"},{\"region\":\"body\",\"position\":1,\"kind\":\"paragraph\",\"level\":null,\"published\":\"We open at nine on weekdays.\",\"proposed\":\"We open at eight on weekdays.\"},{\"region\":\"body\",\"position\":3,\"kind\":\"list-item\",\"level\":null,\"published\":\"Saturday: closed\",\"proposed\":\"Saturday: ten to two\"}]}\n--- example form end ---\n\n## How inputs arrive\n\nInputs are injected via the flow conversation history. Read `instructions`, `title`, `body`, `fieldValues`, `address` and `error` from the most recent user message.",
         "user": "Inputs:\n- instructions: {{ instructions }}\n- title: {{ title }}\n- body: {{ body }}\n- fieldValues: {{ fieldValues }}\n- address: {{ address }}\n- error: {{ error }}\n\nApply only the requested change and fill the three declared output fields as the system instructions state.",
         "agent_run_id": "{{ agent_run_id }}",
         "cinatra_llm": {
@@ -1231,6 +1380,187 @@
           "riskClass": "read_only",
           "requiresApproval": false,
           "packageName": "@cinatra-ai/drupal-agent"
+        }
+      }
+    },
+    "proposal_check_wrap": {
+      "component_type": "PluginTemplateNode",
+      "id": "proposal_check_wrap",
+      "name": "Prepare the proposed fields",
+      "metadata": {
+        "cinatra": {
+          "riskClass": "read_only",
+          "requiresApproval": false,
+          "description": "Pass the proposal and the fields read from the node as JSON."
+        }
+      },
+      "inputs": [
+        {
+          "title": "proposedFields",
+          "type": "array",
+          "json_schema": {
+            "items": {
+              "type": "object",
+              "properties": {
+                "field": {
+                  "type": "string"
+                },
+                "value": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "default": []
+        },
+        {
+          "title": "fieldValues",
+          "type": "array",
+          "json_schema": {
+            "items": {
+              "type": "object",
+              "properties": {
+                "field": {
+                  "type": "string"
+                },
+                "value": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "default": []
+        }
+      ],
+      "outputs": [
+        {
+          "title": "output",
+          "type": "string"
+        }
+      ],
+      "branches": [
+        "next"
+      ],
+      "input_mapping": {},
+      "output_mapping": {},
+      "template": "{# pyagentspec-input-hint (do not remove): {{ proposedFields }} {{ fieldValues }} #}{\"proposedFields\": {{ proposedFields | tojson | replace('`', '\\\\u0060') }}, \"fieldValues\": {{ fieldValues | tojson | replace('`', '\\\\u0060') }}}",
+      "component_plugin_name": "NodesPlugin",
+      "component_plugin_version": "26.1.0"
+    },
+    "proposal_check": {
+      "component_type": "PluginExtractNode",
+      "id": "proposal_check",
+      "name": "Check the proposed fields",
+      "metadata": {
+        "cinatra": {
+          "riskClass": "read_only",
+          "requiresApproval": false,
+          "description": "Check field names, values and duplicates before review."
+        }
+      },
+      "inputs": [
+        {
+          "title": "text",
+          "type": "string"
+        }
+      ],
+      "outputs": [
+        {
+          "title": "verdict",
+          "type": "string",
+          "default": ""
+        }
+      ],
+      "branches": [
+        "next"
+      ],
+      "input_mapping": {},
+      "output_mapping": {},
+      "output_values": {
+        "verdict": "def readable: if ([.. | numbers | select(isnan or isinfinite)] | length) > 0 then null else . end; def valid: type == \"object\" and keys == [\"field\",\"value\"] and (.field | type == \"string\" and length > 0) and (.value | type == \"string\"); (.fieldValues | readable | if type == \"array\" then map(objects | .field | strings) else [] end) as $names | .proposedFields | if type == \"array\" and all(.[]; valid) and (length == (map(.field) | unique | length)) and all(.[].field; . as $f | $f == \"title\" or $f == \"body\" or ($names | index($f) != null)) then \"ok\" else \"malformed\" end"
+      },
+      "llm_config": null,
+      "retry": false,
+      "component_plugin_name": "NodesPlugin",
+      "component_plugin_version": "26.1.0"
+    },
+    "proposal_branch": {
+      "component_type": "BranchingNode",
+      "id": "proposal_branch",
+      "name": "Send valid proposals to review",
+      "metadata": {
+        "cinatra": {
+          "riskClass": "read_only",
+          "requiresApproval": false,
+          "description": "Only ok continues to file_page. All other results fail the run."
+        }
+      },
+      "inputs": [
+        {
+          "title": "verdict",
+          "type": "string"
+        }
+      ],
+      "outputs": [],
+      "branches": [
+        "default",
+        "ok"
+      ],
+      "mapping": {
+        "ok": "ok"
+      }
+    },
+    "proposal_refuse_run": {
+      "component_type": "ApiNode",
+      "id": "proposal_refuse_run",
+      "name": "Refuse the proposed change",
+      "url": "{{CINATRA_BASE_URL}}/api/agents/passthrough",
+      "http_method": "POST",
+      "data": {
+        "tool": "run_refuse",
+        "input": {
+          "sentence": "The proposed change names a field twice or a field that cannot be changed, so nothing was saved."
+        },
+        "agent_run_id": "{{ cinatra_run_id }}"
+      },
+      "inputs": [
+        {
+          "title": "cinatra_run_id",
+          "type": "string",
+          "default": ""
+        }
+      ],
+      "outputs": [
+        {
+          "title": "ok",
+          "type": "boolean",
+          "default": false
+        }
+      ],
+      "metadata": {
+        "cinatra": {
+          "riskClass": "read_only",
+          "requiresApproval": false,
+          "packageName": "@cinatra-ai/drupal-agent",
+          "description": "Fail the run before page review."
+        }
+      }
+    },
+    "proposal_refused": {
+      "component_type": "OutputMessageNode",
+      "id": "proposal_refused",
+      "name": "Report the refused proposal",
+      "inputs": [
+        {
+          "title": "nodeId",
+          "type": "string"
+        }
+      ],
+      "message": "{# {{ nodeId }} #}{\"nodeId\":{{ nodeId | tojson }},\"changes\":[],\"reason\":\"The proposed change names a field twice or a field that cannot be changed, so nothing was saved.\"}",
+      "metadata": {
+        "cinatra": {
+          "purpose": "proposal-refusal",
+          "description": "Return an empty diff if the refusal call returns."
         }
       }
     },
@@ -1946,11 +2276,13 @@
       "outputs": [
         {
           "title": "nodeId",
-          "type": "string"
+          "type": "string",
+          "default": ""
         },
         {
           "title": "changes",
           "type": "array",
+          "default": [],
           "json_schema": {
             "items": {
               "type": "object",
@@ -1970,7 +2302,8 @@
         },
         {
           "title": "reason",
-          "type": "string"
+          "type": "string",
+          "default": ""
         }
       ]
     }

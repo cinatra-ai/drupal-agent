@@ -2,6 +2,8 @@
 
 Edit Drupal content from plain-language instructions and return a field diff for review. A published page is never edited in place: the agent saves the change as an unpublished draft revision of the SAME node, and the live page stays unchanged until someone publishes that draft. This needs the Cinatra Drupal module's protected draft tools on the site and a Content Moderation workflow with an unpublished draft state; without them the agent refuses before any content write and never creates a separate page.
 
+Before page review, the agent refuses malformed entries, duplicate fields and unknown field names. A review remark starts a new run that checks the revised proposal again.
+
 **Install.** Install from the Cinatra marketplace; use the Drupal connector configured in your workspace.
 
 **Configuration.** Each call's `instanceId` selects a connected Drupal site. One agent installation serves multiple sites.

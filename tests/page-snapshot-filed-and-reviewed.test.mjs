@@ -29,11 +29,16 @@ const PACKAGE_NAME = "@cinatra-ai/drupal-agent";
 const LLM_BRIDGE_PATH = "/api/llm-bridge";
 const PASSTHROUGH_PATH = "/api/agents/passthrough";
 
-/** The one road, step by step. */
+/** Steps in declaration order. */
 const ROAD = [
   "start",
   "read_node",
   "compose_change",
+  "proposal_check_wrap",
+  "proposal_check",
+  "proposal_branch",
+  "proposal_refuse_run",
+  "proposal_refused",
   "file_page",
   "gather_page_review",
   "page_review_gate",
@@ -227,7 +232,7 @@ const DRUPAL_FIXTURE_FORM = {
 
 // ---------------------------------------------------------------------------
 
-test("S1 the fourteen steps stand on one road to the outcome check, the write step after the review", () => {
+test("S1 the proposal check precedes review and the outcome check follows the write", () => {
   assert.deepEqual(
     (oas.nodes ?? []).map((n) => n.$component_ref),
     ROAD,
@@ -238,18 +243,24 @@ test("S1 the fourteen steps stand on one road to the outcome check, the write st
     e.from_node.$component_ref,
     e.to_node.$component_ref,
   ]);
-  // One road up to the check of the write step's outcome; there the branch ends
-  // the run either through the answer (ok) or through the refusal message.
-  const upToBranch = ROAD.slice(0, ROAD.indexOf("outcome_branch") + 1);
+  const sequence = (first, last) => {
+    const steps = ROAD.slice(ROAD.indexOf(first), ROAD.indexOf(last) + 1);
+    return steps.slice(1).map((to, i) => [steps[i], to]);
+  };
   const expected = [
-    ...upToBranch.slice(1).map((to, i) => [upToBranch[i], to]),
+    ...sequence("start", "proposal_branch"),
+    ["proposal_branch", "file_page"],
+    ["proposal_branch", "proposal_refuse_run"],
+    ["proposal_refuse_run", "proposal_refused"],
+    ["proposal_refused", "end"],
+    ...sequence("file_page", "outcome_branch"),
     ["outcome_branch", "emit_output"],
     ["outcome_branch", "outcome_refuse_run"],
     ["outcome_refuse_run", "outcome_refused"],
     ["outcome_refused", "end"],
     ["emit_output", "end"],
   ];
-  assert.deepEqual(edges, expected, "fourteen control edges, in exactly this order");
+  assert.deepEqual(edges, expected, "control edges in order");
   assert.equal(oas.start_node.$component_ref, "start");
   assert.ok(
     ROAD.indexOf("load_node") > ROAD.indexOf("page_review_gate") &&
