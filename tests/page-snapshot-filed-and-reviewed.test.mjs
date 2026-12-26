@@ -1,17 +1,4 @@
-// cinatra-ai/cinatra#3862 — the Drupal agent files the page snapshot.
-//
-// The agent reads the page, files the page snapshot with the published and the
-// proposed words, the application reviews it, and the write step follows the
-// review.
-//
-// The eight arms pin: the ten steps on one road; the read step; the compose
-// step and the one example form it carries; the filing step and the type the
-// pack declares it produces; the projection step and the review step; the write
-// step after the review; no module of the pack in the review's road; and the
-// end node binding nothing.
-//
-// Zero-dependency; runs on plain node:test via tests/run.mjs.
-
+import { extract, renderWrap, inputsFor } from "./flow-helpers.mjs";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -29,27 +16,26 @@ const PACKAGE_NAME = "@cinatra-ai/drupal-agent";
 const LLM_BRIDGE_PATH = "/api/llm-bridge";
 const PASSTHROUGH_PATH = "/api/agents/passthrough";
 
-/** The one road, step by step. */
+/** Steps in declaration order. */
 const ROAD = [
   "start",
   "read_node",
   "compose_change",
+  "proposal_check_wrap",
+  "proposal_check",
+  "proposal_branch",
+  "proposal_refuse_run",
+  "proposal_refused",
   "file_page",
-  "gather_page_review",
   "page_review_gate",
-  "load_node",
-  "outcome_check_wrap",
-  "outcome_check",
-  "outcome_branch",
-  "outcome_refuse_run",
-  "outcome_refused",
+  "write_branch",
+  "update_page",
+  "publish_branch",
+  "save_draft_revision",
+  "publish_page",
   "emit_output",
   "end",
 ];
-
-/** The marker lines around the one example form of the compose step. */
-const EXAMPLE_BEGIN = "--- example form begin ---";
-const EXAMPLE_END = "--- example form end ---";
 
 const WRITE_TOOLS = ["drupal_node_update", "drupal_node_create_draft_revision", "drupal_node_publish"];
 
@@ -194,9 +180,9 @@ const DRUPAL_FIXTURE_FORM = {
   cinatraCmsPage: 1,
   system: "drupal",
   page: {
-    title: "Pricing — 2026 plans",
-    address: "https://acme.example/pricing",
-    cmsAddress: "https://acme.example/node/7/edit",
+    title: "Pricing - 2026 plans",
+    address: "https://example.org/pricing",
+    cmsAddress: "https://example.org/node/7/edit",
   },
   readAt: "2026-09-29T10:00:00.000Z",
   excerpts: [
@@ -206,7 +192,7 @@ const DRUPAL_FIXTURE_FORM = {
       kind: "heading",
       level: 1,
       published: "Pricing that grows with you",
-      proposed: "Pricing — 2026 plans",
+      proposed: "Pricing - 2026 plans",
     },
     {
       region: "content",
@@ -219,15 +205,15 @@ const DRUPAL_FIXTURE_FORM = {
       region: "content",
       position: 5,
       kind: "list-item",
-      published: "Team — 35 per seat",
-      proposed: "Team — 39 per seat",
+      published: "Team - 35 per seat",
+      proposed: "Team - 39 per seat",
     },
   ],
 };
 
 // ---------------------------------------------------------------------------
 
-test("S1 the fourteen steps stand on one road to the outcome check, the write step after the review", () => {
+test("S1 only reviewed writes can run", () => {
   assert.deepEqual(
     (oas.nodes ?? []).map((n) => n.$component_ref),
     ROAD,
@@ -238,35 +224,40 @@ test("S1 the fourteen steps stand on one road to the outcome check, the write st
     e.from_node.$component_ref,
     e.to_node.$component_ref,
   ]);
-  // One road up to the check of the write step's outcome; there the branch ends
-  // the run either through the answer (ok) or through the refusal message.
-  const upToBranch = ROAD.slice(0, ROAD.indexOf("outcome_branch") + 1);
+  const sequence = (first, last) => {
+    const steps = ROAD.slice(ROAD.indexOf(first), ROAD.indexOf(last) + 1);
+    return steps.slice(1).map((to, i) => [steps[i], to]);
+  };
   const expected = [
-    ...upToBranch.slice(1).map((to, i) => [upToBranch[i], to]),
-    ["outcome_branch", "emit_output"],
-    ["outcome_branch", "outcome_refuse_run"],
-    ["outcome_refuse_run", "outcome_refused"],
-    ["outcome_refused", "end"],
+    ...sequence("start", "proposal_branch"),
+    ["proposal_branch", "file_page"],
+    ["proposal_branch", "emit_output"],
+    ["proposal_branch", "proposal_refuse_run"],
+    ["proposal_refuse_run", "proposal_refused"],
+    ["proposal_refused", "end"],
+    ...sequence("file_page", "write_branch"),
+    ...["update_page", "save_draft_revision", "publish_page", "proposal_refuse_run"].map(id => ["write_branch", id]),
+    ["update_page", "publish_branch"],
+    ["publish_branch", "publish_page"],
+    ["publish_branch", "emit_output"],
+    ["publish_branch", "emit_output"],
+    ["save_draft_revision", "emit_output"],
+    ["publish_page", "emit_output"],
     ["emit_output", "end"],
   ];
-  assert.deepEqual(edges, expected, "fourteen control edges, in exactly this order");
+  assert.deepEqual(edges, expected, "control edges in order");
   assert.equal(oas.start_node.$component_ref, "start");
-  assert.ok(
-    ROAD.indexOf("load_node") > ROAD.indexOf("page_review_gate") &&
-      edges.findIndex(([, to]) => to === "load_node") > edges.findIndex(([, to]) => to === "page_review_gate"),
-    "no load_node before the review step",
-  );
 });
 
 test("S2 the read step reads the node and composes its public address", () => {
   const node = part("read_node");
-  const write = part("load_node");
+  const compose = part("compose_change");
   assert.equal(node.component_type, "ApiNode");
   assert.ok(node.url.includes(LLM_BRIDGE_PATH), "the read step is a bridge step");
-  assert.equal(node.url, write.url);
-  assert.equal(node.http_method, write.http_method);
-  assert.equal(node.data.agent_id, write.data.agent_id);
-  assert.deepEqual(node.data.cinatra_llm, write.data.cinatra_llm);
+  assert.equal(node.url, compose.url);
+  assert.equal(node.http_method, compose.http_method);
+  assert.equal(node.data.agent_id, compose.data.agent_id);
+  assert.deepEqual(node.data.cinatra_llm, compose.data.cinatra_llm);
   assert.equal(node.data.agent_run_id, "{{ agent_run_id }}");
   assert.equal("toolbox_ids" in node.data, false, "the read step keeps the default toolbox offer");
   assert.equal(node.metadata.cinatra.riskClass, "read_only");
@@ -285,7 +276,7 @@ test("S2 the read step reads the node and composes its public address", () => {
   assertEdge("read_node", "nodeId", "start", "nodeId");
   assertEdge("read_node", "agent_run_id", "start", "cinatra_run_id");
 
-  assert.deepEqual(titles(node.outputs), ["title", "body", "fieldValues", "address", "error", "nodeStatus", "nodeBundle", "nodeLanguage"]);
+  assert.deepEqual(titles(node.outputs), ["title", "body", "missingFields", "fieldValues", "address", "error", "nodeStatus", "nodeBundle", "nodeLanguage"]);
   assert.equal(declared(node.outputs, "nodeLanguage").type, "string");
   assert.equal(declared(node.outputs, "title").type, "string");
   assert.equal(declared(node.outputs, "body").type, "string");
@@ -296,7 +287,7 @@ test("S2 the read step reads the node and composes its public address", () => {
   assert.deepEqual(memberKeys(error.json_schema), ["code", "message"]);
 });
 
-test("S3 the compose step answers the proposed fields and the page form, with one example form the display parses", () => {
+test("S3 the composer proposes fields and explicit publication only", () => {
   const node = part("compose_change");
   assert.equal(node.component_type, "ApiNode");
   assert.ok(node.url.includes(LLM_BRIDGE_PATH), "the compose step is a bridge step");
@@ -308,33 +299,41 @@ test("S3 the compose step answers the proposed fields and the page form, with on
     assertEdge("compose_change", output, "read_node", output);
   }
 
-  assert.deepEqual(titles(node.outputs), ["pageTitle", "proposedFields", "pageForm"]);
-  assert.equal(declared(node.outputs, "pageTitle").type, "string");
+  assert.deepEqual(titles(node.outputs), ["proposedFields", "publish"]);
   assertStringItems(declared(node.outputs, "proposedFields"));
-  const pageForm = declared(node.outputs, "pageForm");
-  assert.equal(pageForm.type, "object");
-  const form = pageForm.json_schema;
-  assert.deepEqual(memberKeys(form), ["cinatraCmsPage", "excerpts", "page", "system"]);
-  assert.deepEqual(memberKeys(form.properties.page), ["address", "cmsAddress", "title"]);
-  assert.equal(form.properties.excerpts.type, "array");
-  assert.deepEqual(memberKeys(form.properties.excerpts.items), [
-    "kind",
-    "level",
-    "position",
-    "proposed",
-    "published",
-    "region",
-  ]);
+  assert.deepEqual(declared(node.outputs, "publish"), { title: "publish", type: "boolean", default: false });
+  assert.doesNotMatch(node.data.system, /pageTitle|pageForm|cinatraCmsPage/);
+  assert.match(node.data.system, /only when the user's instructions explicitly ask to publish/);
+  assert.match(node.data.system, /reviewer finding or a correction is never a request to publish/);
+  assert.match(node.data.system, /Apply only what the findings ask for/);
+});
 
-  const system = node.data.system;
-  assert.equal(system.split(EXAMPLE_BEGIN).length, 2, "exactly one example form");
-  assert.equal(system.split(EXAMPLE_END).length, 2, "exactly one end of the example form");
-  const example = system.slice(system.indexOf(EXAMPLE_BEGIN) + EXAMPLE_BEGIN.length, system.indexOf(EXAMPLE_END));
-  const parsed = parseCmsPage(example.trim());
-  assert.equal(parsed.ok, true, `the example form parses (${parsed.reason ?? "ok"})`);
+function form(proposedFields, read = {}) {
+  const sources = {
+    start: { nodeId: "007", instanceId: "site" },
+    read_node: { title: "Title", body: "Old", fieldValues: [], missingFields: [], nodeStatus: "draft",
+      error: { code: "" }, address: "https://example.org/node/7", ...read },
+    compose_change: { proposedFields },
+  };
+  const proposal_check = extract(renderWrap(inputsFor("proposal_check_wrap", sources)));
+  const { pages } = inputsFor("file_page", { ...sources, proposal_check });
+  assert.equal(pages.length, 1);
+  const raw = JSON.parse(pages[0].content);
+  assert.deepEqual(Object.keys(raw).sort(), ["cinatraCmsPage", "excerpts", "page", "system"]);
+  assert.deepEqual(Object.keys(raw.page).sort(), ["address", "cmsAddress", "title"]);
+  assert.equal(pages[0].title, raw.page.title);
+  const parsed = parseCmsPage(pages[0].content);
+  assert.equal(parsed.ok, true);
   assert.equal(parsed.page.system, "drupal");
-  const raw = JSON.parse(example.trim());
-  assert.equal("readAt" in raw, false, "the example form carries no readAt key");
+  return { raw, parsed, proposal_check };
+}
+
+test("the filed title is a single heading", () => {
+  const { raw, parsed } = form([{ field: "title", value: "New" }]);
+  assert.equal(raw.excerpts.length, 1);
+  assert.equal(raw.excerpts[0].published, "Title");
+  assert.equal(raw.excerpts[0].proposed, "New");
+  assert.equal("readAt" in raw, false, "the filed form carries no readAt key");
   assert.equal(raw.page.cmsAddress, `${raw.page.address}/edit`, "the edit address is the address plus /edit");
   assert.deepEqual(
     parsed.page.excerpts[0],
@@ -359,14 +358,16 @@ test("S4 the filing step files the page form as the display's type, and the pack
   assert.equal(input.declaredMime, "application/json");
   assert.equal(input.node_id, "file_page");
   assert.equal(input.node_id, node.id, "the filing step names its own id");
-  assert.equal(input.title, "{{ pageTitle }}");
-  assert.equal(input.content, "{# pyagentspec-input-hint (do not remove): {{ pageForm }} #}{{ pageForm | tojson }}");
+  assert.equal(input.memberTitleField, "title");
+  assert.equal(input.memberContentField, "content");
+  assert.equal(input.title, undefined);
+  assert.equal(input.content, "{# pyagentspec-input-hint (do not remove): {{ pages }} #}{{ pages | tojson }}");
   assert.equal(node.data.agent_run_id, "{{ cinatra_run_id }}");
-  assertEdge("file_page", "pageTitle", "read_node", "title");
-  assert.equal(edgesInto("file_page", "pageTitle").length, 1, "the filed title has one source, the read step");
-  assertEdge("file_page", "pageForm", "compose_change", "pageForm");
+  assertEdge("file_page", "pages", "proposal_check", "pages");
+  assert.equal(edgesInto("file_page", "pages").length, 1);
+  assert.deepEqual(titles(node.inputs), ["pages", "cinatra_run_id"]);
+  assert.deepEqual(titles(node.outputs), ["artifacts", "reviewTargets"]);
   assertEdge("file_page", "cinatra_run_id", "start", "cinatra_run_id");
-  assert.deepEqual(titles(node.outputs), ["artifactId", "representationRevisionId"]);
   assert.equal(node.metadata.cinatra.riskClass, "write");
   assert.equal(node.metadata.cinatra.requiresApproval, false);
   assert.equal(node.metadata.cinatra.packageName, PACKAGE_NAME);
@@ -391,67 +392,22 @@ test("S4 the filing step files the page form as the display's type, and the pack
   }
 });
 
-test("S5 the projection step names the filed revision to the review step, the flow's one pause", () => {
+test("S5 the filing step names the filed revision to the review step, the flow's one pause", () => {
   const gate = part("page_review_gate");
   assert.equal(gate.component_type, "InputMessageNode");
   assert.equal(gate.metadata.cinatra.artifactReview?.targetsInput, "reviewTargets");
   assert.equal(gate.metadata.cinatra.a2uiSurfaceId, "drupal-agent:page-review");
   assert.ok(titles(gate.inputs).includes("reviewTargets"), "the review step declares the input its marker names");
-  assertEdge("page_review_gate", "reviewTargets", "gather_page_review", "reviewTargets");
+  assertEdge("page_review_gate", "reviewTargets", "file_page", "reviewTargets");
   assertEdge("page_review_gate", "pageTitle", "read_node", "title");
   assert.equal(edgesInto("page_review_gate", "pageTitle").length, 1, "the title the review shows has one source, the read step");
 
-  const node = part("gather_page_review");
-  assert.equal(node.component_type, "ApiNode");
-  assert.ok(node.url.includes(PASSTHROUGH_PATH), "the projection step is a passthrough step");
-  assert.equal(node.data.tool, "artifacts_get", "the application's own artifact read, no module of the pack");
-  assert.deepEqual(Object.keys(node.data.input).sort(), ["artifactId", "reviewTargets"]);
-  assert.equal(node.data.input.artifactId, "{{ pageArtifactId }}", "the read names the filed snapshot");
-  assert.equal(node.data.result_input_passthrough, true, "the application gives the input back as the step's result");
-  assert.equal(node.data.agent_run_id, "{{ cinatra_run_id }}");
-  assert.deepEqual(titles(node.outputs), ["reviewTargets"]);
-  assert.equal(node.metadata.cinatra.riskClass, "read_only");
-
-  const template = node.data.input.reviewTargets;
-  assert.equal(typeof template, "string", "one JSON array string");
-  const rendered = template.replace(/\{\{\s*([A-Za-z0-9_]+)\s*\}\}/g, (_m, name) => `RENDERED-${name}`);
-  const targets = JSON.parse(rendered);
-  assert.ok(Array.isArray(targets), "a JSON array of references");
-  assert.equal(targets.length, 1, "the page snapshot alone");
-  assert.deepEqual(Object.keys(targets[0]).sort(), ["artifactId", "representationRevisionId"]);
-  const inputs = titles(node.inputs);
-  for (const key of ["artifactId", "representationRevisionId"]) {
-    const value = targets[0][key];
-    assert.match(value, /^RENDERED-/, `the ${key} is a placeholder the run fills`);
-    const name = value.slice("RENDERED-".length);
-    assert.ok(inputs.includes(name), `the projection step declares "${name}"`);
-    assertEdge("gather_page_review", name, "file_page", key);
-  }
-
+  assert.equal(edgesInto("page_review_gate", "reviewTargets").length, 1);
+  assert.equal(gate.metadata.cinatra.requiresApproval, true);
   const pauses = (oas.nodes ?? [])
     .map((n) => n.$component_ref)
     .filter((id) => parts[id]?.component_type === "InputMessageNode");
   assert.deepEqual(pauses, ["page_review_gate"], "exactly one InputMessageNode in the flow");
-});
-
-test("S6 the write step follows the review", () => {
-  const node = part("load_node");
-  const into = (oas.control_flow_connections ?? []).filter((e) => e.to_node.$component_ref === "load_node");
-  assert.deepEqual(
-    into.map((e) => e.from_node.$component_ref),
-    ["page_review_gate"],
-    "the only control edge into the write step comes from the review step",
-  );
-  assertEdge("load_node", "artifactId", "file_page", "artifactId");
-  assertEdge("load_node", "representationRevisionId", "file_page", "representationRevisionId");
-  assertEdge("load_node", "proposedFields", "compose_change", "proposedFields");
-  for (const output of ["title", "body", "fieldValues"]) {
-    assertEdge("load_node", output, "read_node", output);
-  }
-  for (const tool of WRITE_TOOLS) {
-    assert.ok(node.data.system.includes(tool), `the write step names ${tool}`);
-  }
-  assert.deepEqual(titles(node.outputs), ["nodeId", "changes", "reason", "outcome"]);
 });
 
 test("S7 no module of the pack hands the review set over: the pack declares no tool module", () => {
@@ -463,7 +419,7 @@ test("S7 no module of the pack hands the review set over: the pack declares no t
   assert.deepEqual(calls, [], "the review set is not handed over by an extension_tool call");
 });
 
-test("S8 the end node preserves the content outputs with a visible refusal reason and binds nothing: the snapshot is filed during the run", () => {
+test("S8 the end node preserves the content outputs with an empty reason and binds nothing: the snapshot is filed during the run", () => {
   const end = part("end");
   assert.deepEqual(titles(end.outputs), ["nodeId", "changes", "reason"]);
   assert.deepEqual(titles(oas.outputs), ["nodeId", "changes", "reason"]);
@@ -477,10 +433,53 @@ test("S8 the end node preserves the content outputs with a visible refusal reaso
     [],
     "no flow output carries a binding",
   );
-  assertEdge("end", "nodeId", "load_node", "nodeId");
-  assertEdge("end", "changes", "load_node", "changes");
+  assertEdge("end", "nodeId", "proposal_check", "nodeId");
+  assertEdge("end", "changes", "proposal_check", "changes");
   const filings = (oas.nodes ?? [])
     .map((n) => n.$component_ref)
     .filter((id) => parts[id]?.data?.tool === "artifact_materialize");
   assert.deepEqual(filings, ["file_page"], "the one filing happens during the run, before the end");
+});
+
+test("S6 the filed words come from the exact fields sent to Drupal", () => {
+  const proposed = [
+    { field: "field_a", value: "  More\t details " },
+    { field: "body", value: "<p>  Hello\n world </p><p>Next\tline</p>" },
+    { field: "field_z", value: "<h2> New  heading </h2><ul><li> First </li><li>Second</li></ul>" },
+    { field: "title", value: "  Odd\n\t spacing  " },
+  ];
+  const fieldValues = [{ field: "field_z", value: "Z" }, { field: "field_a", value: "A" }];
+  const { raw, proposal_check } = form(proposed, { fieldValues });
+  const { fieldsJson } = inputsFor("update_page", { proposal_check, start: {} });
+  const sent = JSON.parse(fieldsJson);
+  assert.deepEqual(sent, Object.fromEntries(proposed.map(({ field, value }) => [field, value])));
+  assert.deepEqual(JSON.parse(proposal_check.expectedFieldsJson),
+    { title: "Title", body: "Old", field_z: "Z", field_a: "A" });
+  assert.deepEqual(raw.excerpts.map(e => [e.region, e.position, e.kind]), [
+    ["title", 0, "heading"], ["body", 0, "paragraph"], ["body", 1, "paragraph"],
+    ["field_z", 0, "heading"], ["field_z", 1, "list-item"], ["field_z", 2, "list-item"],
+    ["field_a", 0, "paragraph"],
+  ]);
+  for (const [field, value] of Object.entries(sent)) {
+    const words = raw.excerpts.filter(e => e.region === field).map(e => e.proposed).join(" ");
+    assert.equal(words, value.replace(/<[^>]+>/g, " ").trim().replace(/\s+/g, " "));
+  }
+});
+
+test("a bold-only change keeps one pair of equal words", () => {
+  const { raw } = form([{ field: "body", value: "<p>Keep</p><p><b>Same</b></p>" }],
+    { body: "<p>Keep</p><p>Same</p>", title: "  ", address: "" });
+  assert.deepEqual(raw.page, { title: "7", address: null, cmsAddress: null });
+  assert.deepEqual(raw.excerpts, [
+    { region: "body", position: 1, kind: "paragraph", level: null, published: "Same", proposed: "Same" },
+  ]);
+});
+
+test("two regions share the limit of 200 excerpts and keep the last words", () => {
+  const body = Array.from({ length: 205 }, (_, i) => "<p>Word" + i + "</p>").join("");
+  const { raw } = form([{ field: "body", value: body }, { field: "title", value: "New" }]);
+  assert.equal(raw.excerpts.length, 200);
+  assert.equal(raw.excerpts[0].region, "title");
+  assert.deepEqual(raw.excerpts.slice(1).map(e => e.position), Array.from({ length: 199 }, (_, i) => i));
+  assert.equal(raw.excerpts.at(-1).proposed, "Word198 Word199 Word200 Word201 Word202 Word203 Word204");
 });

@@ -1,18 +1,23 @@
 # Drupal Agent
 
-Edit Drupal content from plain-language instructions and return a field diff for review. A published page is never edited in place: the agent saves the change as an unpublished draft revision of the SAME node, and the live page stays unchanged until someone publishes that draft. This needs the Cinatra Drupal module's protected draft tools on the site and a Content Moderation workflow with an unpublished draft state; without them the agent refuses before any content write and never creates a separate page.
+Edit Drupal content from plain-language instructions. The agent reads the page once. A model proposes field values and flags an explicit request to publish. One fixed step checks those values and builds both the page snapshot and the write arguments. The application shows the approved change on the publish card.
 
-**Install.** Install from the Cinatra marketplace; use the Drupal connector configured in your workspace.
+- For an unpublished page, the agent sends the reviewed fields with `drupal_node_update`. Editing and publishing takes two steps, each with its own release. A publish-only request uses just `drupal_node_publish`.
+- For a published page, the agent saves an unpublished draft revision of the SAME node with `drupal_node_create_draft_revision`. Even if you ask to publish the change, it stays in the draft. The connector checks the saved revision. The agent does not read the page again itself.
+
+The agent cannot empty a field. It refuses missing titles, malformed entries, duplicate fields and unknown field names before review. If the site omits the body, you can still edit other fields. A review remark starts a new run that checks the revised proposal. A correction never requests publication.
+
+**Install.** Install from the Cinatra marketplace and use the Drupal connector configured in your workspace.
 
 **Configuration.** Each call's `instanceId` selects a connected Drupal site. One agent installation serves multiple sites.
 
-**Usage.** Inputs: `instanceId`, `nodeId` (numeric ID), `nodeBundle` (content type), `nodeStatus` (`"published"` or `"draft"`), `instructions` (requested change). Actual status and bundle come from the node read; caller hints cannot authorize a live edit. Output: `nodeId`, plain `reason` (empty on ordinary success/no-change), and `changes`, containing `field`, `before`, `after`. Asking to retitle a published node saves the new title on a draft revision of that node; the diff reads the values stored on that draft.
+**Usage.** Supply `instanceId`, `nodeId` (numeric ID) and `instructions` as strings. Optional `nodeBundle` and `nodeStatus` hints cannot override the actual read. The agent returns `nodeId`, `changes` and an empty `reason` on success.
 
-**Development.** Start the local stack with `docker compose --profile drupal up -d`. Default agent port: 3020. Override via `DRUPAL_CONTENT_EDITOR_A2A_URL` in `.env.local`.
+**Development.** Start the local stack with `docker compose --profile drupal up -d`. The default agent port is 3020. Override it via `DRUPAL_CONTENT_EDITOR_A2A_URL` in `.env.local`.
 
-**API contract.** Inputs are strings; `changes` contains `{field, before, after}` objects. Publishing requires an explicit `drupal_node_publish` request. A published edit is one `drupal_node_create_draft_revision` call that saves the draft and reads it back; it is never followed with a generic live-default update.
+**API contract.** Each entry in `changes` contains `field`, `before` and `after`. For an unpublished page, `changes` holds what was sent. For a protected draft the same diff supplies the expected and proposed values. Empty `changes` means no edit was needed or only publication was requested.
 
-**Troubleshooting.** A refused edit ends the run as failed with the reason: Content Moderation, an authorized non-published/non-default transition and exact-revision MCP reads are required. A refusal after dispatch may leave a draft. A separate page requires explicit choice. Empty `changes` in a completed run mean no edit needed or publish-only; a reviewed change that saved nothing ends the run as failed, never as an empty diff.
+**Troubleshooting.** A refused edit ends the run as failed with the reason. Protected edits require the Cinatra Drupal module, an authorized Content Moderation transition to a non-default unpublished draft and exact revision reads. A refusal after dispatch may leave a draft. Inspect it before retrying. A failed call stops the run, so a reviewed change that saved nothing ends the run as failed, never as an empty diff.
 
 ## Works with
 

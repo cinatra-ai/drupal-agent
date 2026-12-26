@@ -1,0 +1,324 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { oas, parts, inputsFor, renderWrap, extract, nextNode, renderMessage } from "./flow-helpers.mjs";
+
+const { proposal_check: check, proposal_check_wrap: wrap } = parts;
+const title = { field: "title", value: "New" };
+const body = { field: "body", value: "Text" };
+const note = { field: "field_note", value: "Note" };
+const old = { ...note, value: "Old" };
+const unknown = { field: "field_other", value: "Other" };
+const address = "https://example.org";
+const base = {
+  nodeId: "3", instanceId: "site", publish: false, cinatra_run_id: "run", nodeBundle: "page",
+  nodeStatus: "published", nodeLanguage: "en", error: { code: "" }, address,
+  title: "Old", body: "Old", fieldValues: [old], proposedFields: [title], missingFields: [],
+};
+
+function accepts(fields) {
+  return { verdict: fields.length ? "write" : "no_change", refusal: "", fields };
+}
+
+function refuses(refusal) {
+  return { verdict: "refused", refusal, fields: [] };
+}
+
+const read = refuses("The page could not be read, so no edit can be saved.");
+const status = refuses("The page's status was not read as published or draft, so no edit can be saved.");
+const language = refuses("The page's language was not read, so no edit can be saved.");
+const malformed = refuses("The proposed change names a field twice or a field that cannot be changed, so nothing was saved.");
+const empty = refuses("A field cannot be emptied by this agent, so nothing was saved.");
+const large = refuses("The change is too long to be released, so nothing was saved.");
+const edit = accepts([title]), none = accepts([]);
+const budget = 65536 - Buffer.byteLength(JSON.stringify({
+  instanceId: base.instanceId, nodeId: base.nodeId, language: base.nodeLanguage,
+  agent_run_id: base.cinatra_run_id, fieldsJson: JSON.stringify({ title: "" }),
+  expectedFieldsJson: JSON.stringify({ title: base.title }),
+}));
+const at = { ...title, value: "é" + "x".repeat(budget - 2) };
+const below = { ...title, value: at.value.slice(0, -1) };
+
+for (const key of ["title", "body", "fieldValues", "proposedFields"]) {
+  test(`the wrap requires ${key}`, () => {
+    const source = key === "proposedFields" ? parts.compose_change : parts.read_node;
+    for (const ports of [source.outputs, wrap.inputs]) {
+      assert.equal(Object.hasOwn(ports.find(port => port.title === key), "default"), false);
+    }
+    const values = { ...base };
+    delete values[key];
+    assert.throws(() => renderWrap(values, wrap), new RegExp(`the slot ${key} has an input`));
+  });
+}
+
+const breaks = ["\n@", "@\n", "status\n@", "@\nstatus"];
+const multiline = { ...title, value: "\nNew" };
+const cases = [
+  ...breaks.flatMap(pattern => [
+    ["nodeId", JSON.stringify(pattern), { nodeId: pattern.replace("@", base.nodeId) }, read],
+    ["nodeLanguage", JSON.stringify(pattern), { nodeLanguage: pattern.replace("@", base.nodeLanguage) }, language],
+  ]),
+  ...["status", "langcode", "uid", "field_", "Field_x", ...breaks.map(p => p.replace("@", "field_a"))].flatMap(field => {
+    const proposedFields = [{ ...note, field }], fieldValues = [{ ...old, field }];
+    return [
+      ["proposal", JSON.stringify(field), { proposedFields }, malformed],
+      ["read", JSON.stringify(field), { fieldValues }, read],
+      ["both", JSON.stringify(field), { fieldValues, proposedFields }, read],
+    ];
+  }),
+  ...[title, body].map(item => ["fieldValues", item.field, { fieldValues: [item] }, read]),
+  ["title", "empty first line", { proposedFields: [multiline] }, accepts([multiline])],
+  ...[["body"], ["title"], ["title", "body"]].flatMap(missingFields =>
+    [title, body].map(item => [
+      "missingFields", `${missingFields.join(" and ")} with a ${item.field} change`,
+      { missingFields, ...Object.fromEntries(missingFields.map(name => [name, ""])), proposedFields: [item] },
+      missingFields.join() === "body" && item === title ? edit : read,
+    ])),
+  ["missingFields", "body with a title and a body change", { missingFields: ["body"], body: "", proposedFields: [title, body] }, read],
+  ["missingFields", "body with an empty body in the change", { missingFields: ["body"], body: "", proposedFields: [{ ...body, value: "" }] }, read],
+  ["missingFields", "body with a field_note change", { missingFields: ["body"], body: "", proposedFields: [note] }, accepts([note])],
+  ["missingFields", "body with no change", { missingFields: ["body"], body: "", proposedFields: [] }, none],
+  ["missingFields", "unknown name", { missingFields: ["summary"] }, read],
+  ["missingFields", "null", { missingFields: null }, read],
+  ["missingFields", "text", { missingFields: "body" }, read],
+  ["missingFields", "omitted", { missingFields: undefined }, read],
+  ...[title, body, note].flatMap(({ field }) => [
+    ["empty on empty", "", ""],
+    ["white space on empty", "", " \t"],
+    ["white space on white space", "\u00a0", " \t"],
+  ].map(([label, before, value]) => [
+    field, label, {
+      ...(field === note.field ? { fieldValues: [{ field, value: before }] } : { [field]: before }),
+      proposedFields: [{ field, value }],
+    }, none,
+  ])),
+  ["title", "white space only change", { title: "A B", proposedFields: [{ ...title, value: "A  B" }] }, accepts([{ ...title, value: "A  B" }])],
+  ["title", "keep surrounding spaces", { proposedFields: [{ ...title, value: " Old " }] }, accepts([{ ...title, value: " Old " }])],
+  ...[
+    ["nodeId", read, read, read, read, "04", edit],
+    ["instanceId", read, read, read, read, "other", edit],
+    ["nodeStatus", status, status, status, status, "draft", edit],
+    ["nodeLanguage", language, language, language, language, "en_US-2", edit],
+    ["error", read, read, read, read, { code: "failed" }, read],
+    ["address", edit, edit, edit, edit, address + "/page", edit],
+  ].flatMap(([key, missing, nil, blank, wrong, other, changed]) => [
+    ["missing", undefined, missing], ["null", null, nil], ["empty", key === "error" ? {} : "", blank],
+    ["wrong type", 1, wrong], ["unchanged", base[key], edit], ["changed", other, changed],
+  ].map(([label, value, expected]) => [key, label, { [key]: value }, expected])),
+  ["nodeId", "zero", { nodeId: "00" }, read],
+  ["error.code", "white space", { error: { code: " " } }, read],
+  ["error.code", "null", { error: { code: null } }, read],
+  ["error.code", "wrong type", { error: { code: false } }, read],
+  ["nodeLanguage", "invalid", { nodeLanguage: "en!" }, language],
+  ["nodeStatus", "unknown before malformed proposal", { nodeStatus: "unknown", proposedFields: null }, status],
+  ...[title, body, note].flatMap(item => {
+    const { field } = item;
+    const change = accepts([item]);
+    return [
+      ["null", null, read, malformed], ["empty", "", change, empty], ["wrong type", 1, read, malformed],
+      ["unchanged", "Old", change, none], ["changed", item.value, none, change],
+      ["white space", " \t\u00a0", change, empty],
+    ].flatMap(([label, value, before, after]) => [
+      [field + " read", label, { proposedFields: [item], ...(item === note ? { fieldValues: [{ field, value }] } : { [field]: value }) }, before],
+      [field + " proposed", label, { proposedFields: [{ field, value }] }, after],
+    ]);
+  }),
+  ...[title, body, note].map(({ field }) => [field, "missing value", { proposedFields: [{ field }] }, malformed]),
+  ["fieldValues", "empty", { fieldValues: [] }, edit],
+  ["fieldValues", "unchanged", { fieldValues: [old] }, edit],
+  ["fieldValues", "changed", { fieldValues: [{ ...old, value: "Other" }] }, edit],
+  ...[
+    ["null", null], ["text", "invalid"], ["JSON text", JSON.stringify([old])],
+    ["no value", [{ field: note.field }]], ["numeric value", [{ ...old, value: 1 }]], ["no name", [{ value: "Old" }]],
+    ["empty name", [{ ...old, field: "" }]], ["duplicate", [old, old]], ["extra key", [{ ...old, extra: true }]], ["null entry", [null]],
+  ].flatMap(([label, fieldValues]) => [
+    ["fieldValues with title", label, { fieldValues }, read],
+    ["fieldValues with field_note", label, { fieldValues, proposedFields: [note] }, read],
+  ]),
+  ["proposedFields", "empty before missing language", { nodeLanguage: "", proposedFields: [{ ...title, value: "" }] }, empty],
+  ["proposedFields", "unknown before empty", { proposedFields: [{ ...title, value: "" }, unknown] }, malformed],
+  ["proposedFields", "empty title beside body", { proposedFields: [{ ...title, value: "" }, body] }, empty],
+  ["proposedFields", "unknown", { proposedFields: [unknown] }, malformed],
+  ["proposedFields", "unknown beside known", { proposedFields: [title, unknown] }, malformed],
+  ["proposedFields", "duplicate", { proposedFields: [title, title] }, malformed],
+  ["proposedFields", "extra key", { proposedFields: [{ ...title, extra: true }] }, malformed],
+  ["proposedFields", "null entry", { proposedFields: [null] }, malformed],
+  ["proposedFields", "missing name", { proposedFields: [{ value: "New" }] }, malformed],
+  ["proposedFields", "empty name", { proposedFields: [{ field: "", value: "New" }] }, malformed],
+  ["proposedFields", "list as text", { proposedFields: "[]" }, malformed],
+  ["proposedFields", "object", { proposedFields: title }, malformed],
+  ["proposedFields", "null", { proposedFields: null }, malformed],
+  ["proposedFields", "draft empty", { proposedFields: [], nodeStatus: "draft" }, none],
+  ["proposedFields", "published empty", { proposedFields: [] }, none],
+  ["proposedFields", "published empty without language", { proposedFields: [], nodeLanguage: undefined }, none],
+  ["proposedFields", "published change", {}, edit],
+  ["proposedFields", "draft change without language", { nodeStatus: "draft", nodeLanguage: null }, edit],
+  ["proposedFields", "unchanged empty body", { body: "", proposedFields: [{ ...body, value: "" }, title] }, edit],
+  ["proposedFields", "order", { proposedFields: [note, { ...title, value: "Old" }, body] }, accepts([note, body])],
+  ["body", "backticks", { body: "```", proposedFields: [body] }, accepts([body])],
+  ["title", "65535 bytes", { proposedFields: [below] }, accepts([below])],
+  ["title", "65536 bytes", { proposedFields: [at] }, accepts([at])],
+  ["title", "65537 bytes", { proposedFields: [{ ...at, value: at.value + "x" }] }, large],
+  ["body", "long changed body before edit", { body: "x".repeat(100000), proposedFields: [body] }, large],
+  ["title", "long unchanged body", { body: "x".repeat(100000) }, edit],
+];
+
+function outsideReadSchema(patch) {
+  return Object.entries(patch).some(([key, value]) => {
+    const output = parts.read_node.outputs.find(o => o.title === key);
+    if (!output) return false;
+    if (output.type === "string") return typeof value !== "string";
+    if (key === "error") return !value || typeof value !== "object" || ("code" in value && typeof value.code !== "string");
+    if (key === "missingFields") return !Array.isArray(value);
+    return !Array.isArray(value) || value.some(entry =>
+      !entry || typeof entry.field !== "string" || typeof entry.value !== "string" || Object.keys(entry).length !== 2);
+  });
+}
+
+for (const [key, label, patch, expected] of cases) {
+  const source = outsideReadSchema(patch) ? " (outside the declared read outputs)" : "";
+  test(`${key} ${label}${source} expects ${expected.verdict}`, () => {
+    const input = JSON.parse(JSON.stringify({ ...base, ...patch }));
+    const { nodeId, instanceId, cinatra_run_id, proposedFields, publish, ...read_node } = input;
+    const sources = { start: { nodeId, instanceId, cinatra_run_id }, read_node, compose_change: { proposedFields, publish } };
+    const values = inputsFor(wrap.id, sources);
+    assert.deepEqual(values, { ...Object.fromEntries(wrap.inputs.map(i => [i.title, i.default])), ...input });
+    const result = extract(renderWrap(values));
+    sources.proposal_check = result;
+    const next = nextNode("proposal_branch", inputsFor("proposal_branch", sources).verdict);
+    assert.equal(result.verdict, expected.verdict);
+    assert.equal(result.refusal, expected.refusal);
+    assert.equal(next, { write: "file_page", no_change: "emit_output", refused: "proposal_refuse_run" }[expected.verdict]);
+    if (expected.verdict === "refused") {
+      assert.equal(inputsFor(next, sources).sentence, expected.refusal);
+      const fallback = inputsFor("proposal_refused", sources);
+      const message = renderMessage(parts.proposal_refused, { ...fallback, nodeId: fallback.nodeId ?? "" });
+      assert.equal(JSON.parse(message).reason, expected.refusal);
+    }
+    if (next !== "file_page") {
+      assert.deepEqual(result.changes, []);
+      assert.deepEqual(result.pages, []);
+      assert.equal(result.writeStep, "");
+      return;
+    }
+    const before = { title: input.title, body: input.body,
+      ...Object.fromEntries(input.fieldValues.map(f => [f.field, f.value])) };
+    assert.deepEqual(result.changes, expected.fields.map(({ field, value }) => ({ field, before: before[field], after: value })));
+    assert.deepEqual(JSON.parse(result.fieldsJson), Object.fromEntries(expected.fields.map(f => [f.field, f.value])));
+    assert.deepEqual(JSON.parse(result.expectedFieldsJson), Object.fromEntries(expected.fields.map(f => [f.field, before[f.field]])));
+    assert.equal(result.nodeId, nodeId.replace(/^0+/, ""));
+    assert.equal(result.instanceId, instanceId);
+    assert.equal(result.pages.length, 1);
+    const url = typeof input.address === "string" && input.address ? input.address : null;
+    assert.deepEqual(JSON.parse(result.pages[0].content).page,
+      { title: input.title.trim() ? input.title : result.nodeId, address: url, cmsAddress: url && url + "/edit" });
+  });
+}
+
+test("the read lists missing title and body fields separately from empty text", () => {
+  const output = parts.read_node.outputs.find(o => o.title === "missingFields");
+  assert.equal(output.type, "array");
+  assert.deepEqual(output.json_schema.items, { type: "string", enum: ["title", "body"] });
+  assert.deepEqual(wrap.inputs.find(i => i.title === "missingFields").default, ["title"]);
+  const { system } = parts.read_node.data;
+  assert.match(system, /`missingFields` .*`title` and `body` that the site did not return/);
+  assert.match(system, /Do not list a field returned empty\. Use \[\] on a complete or failed read\./);
+  assert.doesNotMatch(system, /the empty string when the read carries no `body`/);
+});
+
+test("all outputs share the proposal check and have defaults", () => {
+  const prefix = check.output_values.verdict.split("proposal | .verdict")[0];
+  for (const output of check.outputs) {
+    assert.ok(Object.hasOwn(output, "default"));
+    assert.ok(check.output_values[output.title].startsWith(prefix));
+  }
+});
+
+test("proposal text outside JSON leaves the refusal defaults", () => {
+  const result = extract("invalid", check, true);
+  assert.deepEqual(result, { verdict: "", refusal: malformed.refusal, writeStep: "", publishAfter: "no",
+    instanceId: "", nodeId: "", language: "", fieldsJson: "", expectedFieldsJson: "", pages: [], changes: [] });
+  assert.equal(nextNode("proposal_branch", result.verdict), "proposal_refuse_run");
+  assert.deepEqual(parts.proposal_branch.mapping, { write: "write", no_change: "no_change" });
+  assert.equal(check.retry, false);
+  assert.deepEqual(inputsFor(check.id, { proposal_check_wrap: { output: "invalid" } }), { text: "invalid" });
+  assert.deepEqual(inputsFor("proposal_branch", { proposal_check: result }), { verdict: "" });
+  assert.equal(parts.proposal_refuse_run.data.input.sentence, "{{ sentence }}");
+  assert.equal(parts.proposal_refuse_run.inputs.find(i => i.title === "sentence").default, malformed.refusal);
+  assert.equal(parts.proposal_refused.inputs.find(i => i.title === "reason").default, malformed.refusal);
+});
+
+function walk(proposal_check) {
+  const path = [];
+  let id = oas.start_node.$component_ref;
+  while (id !== "end") {
+    assert.ok(!path.includes(id));
+    path.push(id);
+    if (parts[id].mapping) {
+      id = nextNode(id, inputsFor(id, { proposal_check }).verdict);
+    } else {
+      const edges = oas.control_flow_connections.filter(e => e.from_node.$component_ref === id);
+      assert.equal(edges.length, 1);
+      id = edges[0].to_node.$component_ref;
+    }
+  }
+  return path;
+}
+
+for (const [nodeStatus, changed, publish, writes] of [
+  ["draft", false, false, []],
+  ["draft", false, true, ["publish_page"]],
+  ["draft", true, false, ["update_page"]],
+  ["draft", true, true, ["update_page", "publish_page"]],
+  ["published", false, false, []],
+  ["published", false, true, []],
+  ["published", true, false, ["save_draft_revision"]],
+  ["published", true, true, ["save_draft_revision"]],
+]) {
+  for (const refused of [false, true]) {
+    test(JSON.stringify({ nodeStatus, changed, publish, refused }), () => {
+      const result = extract(renderWrap({ ...base, nodeStatus, publish, nodeId: "003",
+        proposedFields: changed ? [title] : [], error: { code: refused ? "failed" : "" } }));
+      const path = walk(result);
+      const expected = refused ? [] : writes;
+      assert.deepEqual(path.filter(id => ["update_page", "publish_page", "save_draft_revision"].includes(id)), expected);
+      assert.equal(path.includes("page_review_gate"), expected.length > 0);
+      assert.equal(path.includes("file_page"), expected.length > 0);
+      assert.equal(path.includes("proposal_refuse_run"), refused);
+      assert.equal(path.at(-1), refused ? "proposal_refused" : "emit_output");
+      assert.equal(result.publishAfter, expected.length === 2 ? "yes" : "no");
+      assert.equal(result.nodeId, "3");
+      assert.equal(result.language, "en");
+      assert.equal(result.pages.length, expected.length ? 1 : 0);
+      if (!changed && expected.length) assert.deepEqual(JSON.parse(result.pages[0].content).excerpts, []);
+      if (refused) return;
+      const changes = changed ? [{ field: "title", before: "Old", after: "New" }] : [];
+      for (const id of ["emit_output", "end"]) {
+        const ports = id === "end" ? parts.end.outputs : parts.emit_output.inputs;
+        const values = { ...Object.fromEntries(ports.map(i => [i.title, i.default])),
+          ...inputsFor(id, { proposal_check: result }) };
+        assert.deepEqual(values, { nodeId: "3", changes, reason: "" });
+        if (id === "emit_output") assert.deepEqual(JSON.parse(renderMessage(parts[id], values)), values);
+      }
+    });
+  }
+}
+
+test("only boolean true permits publishing", () => {
+  for (const publish of ["true", null, undefined]) {
+    for (const proposedFields of [[], [title]]) {
+      const result = extract(JSON.stringify({ ...base, nodeStatus: "draft", proposedFields, publish }));
+      assert.equal(result.verdict, proposedFields.length ? "write" : "no_change");
+      assert.equal(result.publishAfter, "no");
+      assert.ok(!walk(result).includes("publish_page"));
+    }
+  }
+  assert.equal(nextNode("write_branch", ""), "proposal_refuse_run");
+});
+
+test("size counts only the inputs of the chosen write", () => {
+  const huge = "x".repeat(70000);
+  const draft = { ...base, nodeStatus: "draft", title: huge };
+  assert.equal(extract(renderWrap(draft)).writeStep, "update");
+  assert.equal(extract(renderWrap({ ...draft, proposedFields: [{ ...title, value: huge + "!" }] })).refusal, large.refusal);
+  assert.equal(extract(renderWrap({ ...draft, proposedFields: [], publish: true, instanceId: huge })).refusal, large.refusal);
+});
