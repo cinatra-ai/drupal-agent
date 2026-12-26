@@ -2,7 +2,7 @@
 
 Edit Drupal content from plain-language instructions and return a field diff for review. A published page is never edited in place: the agent saves the change as an unpublished draft revision of the SAME node, and the live page stays unchanged until someone publishes that draft. This needs the Cinatra Drupal module's protected draft tools on the site and a Content Moderation workflow with an unpublished draft state; without them the agent refuses before any content write and never creates a separate page.
 
-The agent refuses an incomplete page read before review. It cannot empty a field.
+If the site did not return the title, the agent makes no edit. If it did not return the body, the agent does not change the body; other fields can change, because their values were read. A page type without a body stays editable. The agent cannot empty a field.
 
 Before page review, the agent refuses malformed entries, duplicate fields and unknown field names. A review remark starts a new run that checks the revised proposal again.
 

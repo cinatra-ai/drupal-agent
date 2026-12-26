@@ -12,7 +12,7 @@ const address = "https://example.org";
 const base = {
   nodeId: "3", instanceId: "site", instructions: "Edit", nodeBundle: "page",
   nodeStatus: "published", nodeLanguage: "en", error: { code: "" }, address,
-  title: "Old", body: "Old", fieldValues: [old], proposedFields: [title],
+  title: "Old", body: "Old", fieldValues: [old], proposedFields: [title], missingFields: [],
 };
 
 function accepts(fields, current = "Old", url = address) {
@@ -42,15 +42,66 @@ const large = refuses("The change is too long to be released, so nothing was sav
 const edit = accepts([title]), none = accepts([]), noAddress = accepts([title], "Old", "");
 const held = "0".repeat(64);
 const budget = 65536 - Buffer.byteLength(JSON.stringify({
-  ...base, body: "", fieldValues: [], proposedFields: [{ ...title, value: "" }],
+  ...base, missingFields: undefined, body: "", fieldValues: [], proposedFields: [{ ...title, value: "" }],
   artifactId: held, representationRevisionId: held, agent_run_id: held,
 }));
 const at = { ...title, value: "é" + "x".repeat(budget - 2) };
 const below = { ...title, value: at.value.slice(0, -1) };
 
-// Metadata is read only. Unchanged and changed mean the base input and a different input.
-// Missing keys take declared defaults. A missing record value has no default.
+for (const key of ["title", "body", "fieldValues", "proposedFields"]) {
+  test(`the wrap requires ${key}`, () => {
+    const source = key === "proposedFields" ? parts.compose_change : parts.read_node;
+    for (const ports of [source.outputs, wrap.inputs]) {
+      assert.equal(Object.hasOwn(ports.find(port => port.title === key), "default"), false);
+    }
+    const values = { ...base };
+    delete values[key];
+    assert.throws(() => renderWrap(values, wrap), new RegExp(`the slot ${key} has an input`));
+  });
+}
+
+const breaks = ["\n@", "@\n", "status\n@", "@\nstatus"];
+const multiline = { ...title, value: "\nNew" };
 const cases = [
+  ...breaks.flatMap(pattern => [
+    ["nodeId", JSON.stringify(pattern), { nodeId: pattern.replace("@", base.nodeId) }, read],
+    ["nodeLanguage", JSON.stringify(pattern), { nodeLanguage: pattern.replace("@", base.nodeLanguage) }, language],
+  ]),
+  ...["status", "langcode", "uid", "field_", "Field_x", ...breaks.map(p => p.replace("@", "field_a"))].flatMap(field => {
+    const proposedFields = [{ ...note, field }], fieldValues = [{ ...old, field }];
+    return [
+      ["proposal", JSON.stringify(field), { proposedFields }, malformed],
+      ["read", JSON.stringify(field), { fieldValues }, read],
+      ["both", JSON.stringify(field), { fieldValues, proposedFields }, read],
+    ];
+  }),
+  ...[title, body].map(item => ["fieldValues", item.field, { fieldValues: [item] }, read]),
+  ["title", "empty first line", { proposedFields: [multiline] }, accepts([multiline])],
+  ...[["body"], ["title"], ["title", "body"]].flatMap(missingFields =>
+    [title, body].map(item => [
+      "missingFields", `${missingFields.join(" and ")} with a ${item.field} change`,
+      { missingFields, ...Object.fromEntries(missingFields.map(name => [name, ""])), proposedFields: [item] },
+      missingFields.join() === "body" && item === title ? edit : read,
+    ])),
+  ["missingFields", "body with a title and a body change", { missingFields: ["body"], body: "", proposedFields: [title, body] }, read],
+  ["missingFields", "body with an empty body in the change", { missingFields: ["body"], body: "", proposedFields: [{ ...body, value: "" }] }, read],
+  ["missingFields", "body with a field_note change", { missingFields: ["body"], body: "", proposedFields: [note] }, accepts([note])],
+  ["missingFields", "body with no change", { missingFields: ["body"], body: "", proposedFields: [] }, none],
+  ["missingFields", "unknown name", { missingFields: ["summary"] }, read],
+  ["missingFields", "null", { missingFields: null }, read],
+  ["missingFields", "text", { missingFields: "body" }, read],
+  ["missingFields", "omitted", { missingFields: undefined }, read],
+  ...[title, body, note].flatMap(({ field }) => [
+    ["empty on empty", "", ""],
+    ["white space on empty", "", " \t"],
+    ["white space on white space", "\u00a0", " \t"],
+  ].map(([label, before, value]) => [
+    field, label, {
+      ...(field === note.field ? { fieldValues: [{ field, value: before }] } : { [field]: before }),
+      proposedFields: [{ field, value }],
+    }, field === title.field ? accepts([], "") : none,
+  ])),
+  ["title", "keep surrounding spaces", { proposedFields: [{ ...title, value: " Old " }] }, accepts([{ ...title, value: " Old " }])],
   ...[
     ["nodeId", read, read, read, read, "04", edit],
     ["instanceId", read, read, read, read, "other", edit],
@@ -58,13 +109,11 @@ const cases = [
     ["nodeLanguage", language, language, language, language, "en_US-2", edit],
     ["error", read, read, read, read, { code: "failed" }, read],
     ["address", noAddress, noAddress, noAddress, noAddress, address + "/page", accepts([title], "Old", address + "/page")],
-    ["fieldValues", edit, read, edit, read, [{ ...old, value: "Other" }], edit],
   ].flatMap(([key, missing, nil, blank, wrong, other, changed]) => [
-    ["missing", undefined, missing], ["null", null, nil], ["empty", key === "error" ? {} : key === "fieldValues" ? [] : "", blank],
+    ["missing", undefined, missing], ["null", null, nil], ["empty", key === "error" ? {} : "", blank],
     ["wrong type", 1, wrong], ["unchanged", base[key], edit], ["changed", other, changed],
   ].map(([label, value, expected]) => [key, label, { [key]: value }, expected])),
   ["nodeId", "zero", { nodeId: "00" }, read],
-  ["nodeId", "not digits", { nodeId: "3\n" }, read],
   ["error.code", "null", { error: { code: null } }, read],
   ["error.code", "wrong type", { error: { code: false } }, read],
   ["nodeLanguage", "invalid", { nodeLanguage: "en!" }, language],
@@ -74,7 +123,6 @@ const cases = [
     const change = accepts([item]);
     const blank = accepts([item], field === "title" ? "" : "Old");
     return [
-      ["missing", undefined, item === note ? read : blank, malformed],
       ["null", null, read, malformed], ["empty", "", blank, empty], ["wrong type", 1, read, malformed],
       ["unchanged", "Old", change, none], ["changed", item.value, field === "title" ? accepts([], item.value) : none, change],
       ["white space", " \t\u00a0", blank, empty],
@@ -83,13 +131,17 @@ const cases = [
       [field + " proposed", label, { proposedFields: [{ field, value }] }, after],
     ]);
   }),
+  ...[title, body, note].map(({ field }) => [field, "missing value", { proposedFields: [{ field }] }, malformed]),
+  ["fieldValues", "empty", { fieldValues: [] }, edit],
+  ["fieldValues", "unchanged", { fieldValues: [old] }, edit],
+  ["fieldValues", "changed", { fieldValues: [{ ...old, value: "Other" }] }, edit],
   ...[
-    ["missing", undefined, edit, malformed], ["null", null], ["text", "invalid"], ["JSON text", JSON.stringify([old])],
+    ["null", null], ["text", "invalid"], ["JSON text", JSON.stringify([old])],
     ["no value", [{ field: note.field }]], ["numeric value", [{ ...old, value: 1 }]], ["no name", [{ value: "Old" }]],
     ["empty name", [{ ...old, field: "" }]], ["duplicate", [old, old]], ["extra key", [{ ...old, extra: true }]], ["null entry", [null]],
-  ].flatMap(([label, fieldValues, t = read, n = read]) => [
-    ["fieldValues with title", label, { fieldValues }, t],
-    ["fieldValues with field_note", label, { fieldValues, proposedFields: [note] }, n],
+  ].flatMap(([label, fieldValues]) => [
+    ["fieldValues with title", label, { fieldValues }, read],
+    ["fieldValues with field_note", label, { fieldValues, proposedFields: [note] }, read],
   ]),
   ["proposedFields", "empty before missing language", { nodeLanguage: "", proposedFields: [{ ...title, value: "" }] }, empty],
   ["proposedFields", "unknown before empty", { proposedFields: [{ ...title, value: "" }, unknown] }, malformed],
@@ -103,7 +155,6 @@ const cases = [
   ["proposedFields", "empty name", { proposedFields: [{ field: "", value: "New" }] }, malformed],
   ["proposedFields", "object", { proposedFields: title }, malformed],
   ["proposedFields", "null", { proposedFields: null }, malformed],
-  ["proposedFields", "missing", { proposedFields: undefined }, none],
   ["proposedFields", "draft empty", { proposedFields: [], nodeStatus: "draft" }, none],
   ["proposedFields", "published empty", { proposedFields: [] }, none],
   ["proposedFields", "published empty without language", { proposedFields: [], nodeLanguage: undefined }, none],
@@ -119,8 +170,21 @@ const cases = [
   ["title", "long unchanged body", { body: "x".repeat(100000) }, edit],
 ];
 
+function outsideReadSchema(patch) {
+  return Object.entries(patch).some(([key, value]) => {
+    const output = parts.read_node.outputs.find(o => o.title === key);
+    if (!output) return false;
+    if (output.type === "string") return typeof value !== "string";
+    if (key === "error") return !value || typeof value !== "object" || ("code" in value && typeof value.code !== "string");
+    if (key === "missingFields") return !Array.isArray(value);
+    return !Array.isArray(value) || value.some(entry =>
+      !entry || typeof entry.field !== "string" || typeof entry.value !== "string" || Object.keys(entry).length !== 2);
+  });
+}
+
 for (const [key, label, patch, expected] of cases) {
-  test(`${key} ${label} — ${expected.action}`, () => {
+  const source = outsideReadSchema(patch) ? " (outside the declared read outputs)" : "";
+  test(`${key} ${label}${source} — ${expected.action}. Checks the write list and instructions, not what the model sends`, () => {
     const input = JSON.parse(JSON.stringify({ ...base, ...patch }));
     const { nodeId, instanceId, instructions, proposedFields, ...read_node } = input;
     const sources = { start: { nodeId, instanceId, instructions }, read_node, compose_change: { proposedFields }, file_page: {} };
@@ -157,6 +221,17 @@ for (const [key, label, patch, expected] of cases) {
     assert.ok(rows.flat().every(cell => cell.trim()));
   });
 }
+
+test("the read lists missing title and body fields separately from empty text", () => {
+  const output = parts.read_node.outputs.find(o => o.title === "missingFields");
+  assert.equal(output.type, "array");
+  assert.deepEqual(output.json_schema.items, { type: "string", enum: ["title", "body"] });
+  assert.deepEqual(wrap.inputs.find(i => i.title === "missingFields").default, ["title"]);
+  const { system } = parts.read_node.data;
+  assert.match(system, /`missingFields` .*`title` and `body` that the site did not return/);
+  assert.match(system, /Do not list a field returned empty\. Use \[\] on a complete or failed read\./);
+  assert.doesNotMatch(system, /the empty string when the read carries no `body`/);
+});
 
 test("card byte count covers all write inputs", () => {
   // cinatra-ai/cinatra packages/agents/src/publish-decision-actions.ts:79 and :357-372
