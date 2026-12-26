@@ -85,6 +85,8 @@ user request. No direct REST or invented MCP revision-selector arguments.
 
 `load_node` names these four tools in `metadata.cinatra.tools`. The application offers the step's model only the listed tools, and it uses a person's release on the publish card only for a tool that is listed. A tool that the step calls and the list does not name is refused, so a change to the step's tools changes the list too.
 
+A node without an address gets no Address row on the publish card.
+
 One release covers one held call. While the connector states only for `drupal_node_publish` that it acts outward, a run can save an unpublished node and then publish it. Once the two edit tools state it as well, the edit uses the release, and a publish after it in the same run is refused.
 
 These are registered by `@cinatra-ai/drupal-connector` via `src/lib/mcp-server.ts`. The agent accesses them through Cinatra's MCP server (not directly).

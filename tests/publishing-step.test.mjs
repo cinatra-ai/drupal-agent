@@ -34,9 +34,8 @@ const SITE_WRITE_TOOLS = ["drupal_node_publish", "drupal_node_update", "drupal_n
 const ACTION_KINDS = ["ApiNode", "AgentNode", "FlowNode", "ParallelFlowNode"];
 const NO_CONNECTOR_KINDS = ["StartNode", "EndNode", "InputMessageNode", "OutputMessageNode", "BranchingNode"];
 const ROWS = [
-  { label: "Drupal site", input: "instanceId" },
-  { label: "Node", input: "nodeId" },
   { label: "Current title", input: "title" },
+  { label: "Address", input: "address" },
   {
     kind: "list",
     label: "Fields to write",
@@ -98,18 +97,26 @@ test("the write step lists exactly the tools its instructions name", () => {
   for (const tool of tools) assert.ok(consumed.includes(tool), `${tool} is in the package's consumes list`);
 });
 
-test("the publish card shows the site, the node, its current title and the fields to write", () => {
-  assert.deepEqual(cinatraOf(parts[WRITE_STEP]).publishRows, ROWS);
+test("the publish card shows the current title, address when available and fields to write", () => {
+  const { publishRows } = cinatraOf(parts[WRITE_STEP]);
+  assert.deepEqual(publishRows, ROWS);
   const inputs = Object.fromEntries(parts[WRITE_STEP].inputs.map((input) => [input.title, input]));
-  for (const row of ROWS) {
+  for (const row of publishRows) {
+    assert.ok(!["instanceId", "nodeId"].includes(row.input), "no row reads an internal ID");
     assert.ok(has(inputs, row.input), `${row.input} is an input of the write step`);
     assert.ok(row.label.length >= 1 && row.label.length <= 60 && row.label === row.label.trim());
   }
+  assert.equal(inputs.address.type, "string");
+  assert.equal(inputs.address.default, "");
+  const sources = oas.data_flow_connections.filter(
+    (edge) => edge.destination_node.$component_ref === WRITE_STEP && edge.destination_input === "address",
+  );
+  assert.deepEqual(sources.map((edge) => [edge.source_node.$component_ref, edge.source_output]), [["read_node", "address"]]);
   // The list row reads a list of records; each column names a key of the record.
   const proposed = inputs.proposedFields;
   assert.equal(proposed.type, "array");
   const keys = Object.keys(proposed.json_schema.items.properties);
-  for (const column of ROWS[3].columns) assert.ok(keys.includes(column.field), `${column.field} is a key of each record`);
+  for (const column of ROWS[2].columns) assert.ok(keys.includes(column.field), `${column.field} is a key of each record`);
   assert.deepEqual(carriersOf("publishRows"), [WRITE_STEP], "no other component carries publishRows");
 });
 
