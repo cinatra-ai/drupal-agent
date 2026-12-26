@@ -455,10 +455,10 @@ test("S6 the write step follows the review", () => {
   );
   assertEdge("load_node", "artifactId", "file_page", "artifactId");
   assertEdge("load_node", "representationRevisionId", "file_page", "representationRevisionId");
-  assertEdge("load_node", "proposedFields", "compose_change", "proposedFields");
-  for (const output of ["title", "body", "fieldValues"]) {
-    assertEdge("load_node", output, "read_node", output);
-  }
+  assertEdge("load_node", "proposedFields", "proposal_check", "proposedFields");
+  assertEdge("load_node", "title", "read_node", "title");
+  assertEdge("load_node", "body", "proposal_check", "bodyBefore");
+  assertEdge("load_node", "fieldValues", "proposal_check", "fieldValuesBefore");
   for (const tool of WRITE_TOOLS) {
     assert.ok(node.data.system.includes(tool), `the write step names ${tool}`);
   }

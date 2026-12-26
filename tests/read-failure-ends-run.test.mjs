@@ -145,7 +145,7 @@ const READ_STEP_REST = {
   outputs: [
     { title: "title", type: "string" },
     { title: "body", type: "string" },
-    { title: "fieldValues", type: "array", json_schema: { items: { type: "object", properties: { field: { type: "string" }, value: { type: "string" } } } } },
+    { title: "fieldValues", type: "array", json_schema: { items: { type: "object", required: ["field", "value"], additionalProperties: false, properties: { field: { type: "string" }, value: { type: "string" } } } } },
     { title: "address", type: "string" },
     { title: "error", type: "object", json_schema: { type: "object", properties: { code: { type: "string" }, message: { type: "string" } } } },
     { title: "nodeStatus", type: "string" },

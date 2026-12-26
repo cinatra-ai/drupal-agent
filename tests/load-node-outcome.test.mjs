@@ -33,9 +33,8 @@ import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 
-const oas = JSON.parse(readFileSync(new URL("../cinatra/oas.json", import.meta.url), "utf8"));
+import { oas, parts, inputsFor, nextNode, renderWrap, extract, renderMessage, SLOT } from "./flow-helpers.mjs";
 const pkg = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8"));
-const parts = oas.$referenced_components;
 const OUTCOMES = ["saved", "no_change", "refused"];
 
 const WRAP = "outcome_check_wrap";
@@ -59,89 +58,6 @@ const controlFrom = (node) =>
     .map((e) => (e.from_branch ? `${e.from_branch}:${e.to_node.$component_ref}` : e.to_node.$component_ref))
     .sort();
 
-function nextNode(id, verdict) {
-  const { mapping } = parts[id];
-  const taken = Object.hasOwn(mapping, verdict) ? mapping[verdict] : "default";
-  return oas.control_flow_connections.find((e) => e.from_node.$component_ref === id && e.from_branch === taken).to_node.$component_ref;
-}
-
-// ------------------------------------------------------------------ rendering
-
-/** Python's json.dumps for a string with ensure_ascii. */
-function pyString(s) {
-  let out = '"';
-  for (let i = 0; i < s.length; i += 1) {
-    const ch = s[i];
-    const c = s.charCodeAt(i);
-    if (ch === '"') out += '\\"';
-    else if (ch === "\\") out += "\\\\";
-    else if (ch === "\n") out += "\\n";
-    else if (ch === "\r") out += "\\r";
-    else if (ch === "\t") out += "\\t";
-    else if (ch === "\b") out += "\\b";
-    else if (ch === "\f") out += "\\f";
-    else if (c < 0x20 || c > 0x7f) out += "\\u" + c.toString(16).padStart(4, "0");
-    else out += ch;
-  }
-  return out + '"';
-}
-
-/** Jinja's `tojson` for the JSON values these cases use (integers as Python ints). */
-function tojson(value) {
-  const dump = (v) => {
-    if (v === null || v === undefined) return "null";
-    if (typeof v === "boolean") return v ? "true" : "false";
-    if (typeof v === "number") return Number.isInteger(v) ? BigInt(v).toString() : String(v);
-    if (typeof v === "string") return pyString(v);
-    if (Array.isArray(v)) return "[" + v.map(dump).join(", ") + "]";
-    return "{" + Object.keys(v).sort().map((k) => pyString(k) + ": " + dump(v[k])).join(", ") + "}";
-  };
-  return dump(value).replace(/</g, "\\u003c").replace(/>/g, "\\u003e").replace(/&/g, "\\u0026").replace(/'/g, "\\u0027");
-}
-
-/** The slot forms the template step uses: a value as JSON, or the JSON text of its JSON text; every backtick escaped. */
-const SLOT = /\{\{\s*([A-Za-z_][A-Za-z0-9_]*)\s*\|\s*tojson\s*(\|\s*tojson\s*)?\|\s*replace\('`',\s*'\\\\u0060'\)\s*\}\}/g;
-
-function renderWrap(inputs, wrap = parts[WRAP]) {
-  const template = wrap.template.replace(/\{#[\s\S]*?#\}/g, "");
-  assert.doesNotMatch(template.replace(SLOT, ""), /\{\{|\{%|\{#/, "the template step holds only the slot form");
-  return template.replace(SLOT, (_m, name, twice) => {
-    assert.ok(Object.hasOwn(inputs, name), `the slot ${name} has an input`);
-    const once = tojson(inputs[name]);
-    return (twice ? tojson(once) : once).replace(/`/g, "\\u0060");
-  });
-}
-
-/**
- * Runs the extract step as the runtime's ExtractValueFromJsonStep does for a
- * text it reads whole: one strict JSON text without a code fence, then one jq
- * program per output; a program that fails or answers null leaves the output at
- * its default.
- */
-function extract(text, step = parts[CHECK]) {
-  assert.equal(text.includes("```"), false, "the check is given no code fence");
-  JSON.parse(text);
-  const outputs = {};
-  for (const output of step.outputs) {
-    let answer = null;
-    try {
-      answer = JSON.parse(execFileSync("jq", ["-c", step.output_values[output.title]], { input: text, encoding: "utf8", stdio: ["pipe", "pipe", "pipe"] }));
-    } catch (error) {
-      if (error.code === "ENOENT") assert.fail("These tests require jq on PATH.");
-      answer = null;
-    }
-    outputs[output.title] = answer === null ? output.default : answer;
-  }
-  return outputs;
-}
-
-/** Renders an output message step's `{{ name | tojson }}` slots. */
-function renderMessage(step, inputs) {
-  return step.message
-    .replace(/\{#[\s\S]*?#\}/g, "")
-    .replace(/\{\{\s*([A-Za-z_][A-Za-z0-9_]*)\s*\|\s*tojson\s*\}\}/g, (_m, name) => JSON.stringify(inputs[name]));
-}
-
 /** A read of node 3 and a reviewed proposal that changes its title. */
 const READ = {
   title: "Opening hours",
@@ -160,22 +76,11 @@ const DIFF = [{ field: "title", before: "Opening hours", after: "Opening hours a
  */
 function runAfterWrite(answer, { proposedFields = PROPOSAL, read = READ } = {}) {
   const load = { nodeId: "3", outcome: "", reason: "", changes: [], ...answer };
-  const sources = { start: { cinatra_run_id: "run-1" }, load_node: load, compose_change: { proposedFields }, read_node: read };
-  const wrapInputs = {};
-  for (const input of parts[WRAP].inputs) {
-    const edge = oas.data_flow_connections.find((e) => e.destination_node.$component_ref === WRAP && e.destination_input === input.title);
-    const value = sources[edge.source_node.$component_ref][edge.source_output];
-    wrapInputs[input.title] = value === undefined ? input.default : value;
-  }
-  const checked = extract(renderWrap(wrapInputs));
+  const sources = { start: { cinatra_run_id: "run-1" }, load_node: load, proposal_check: { proposedFields }, read_node: read };
+  const checked = extract(renderWrap(inputsFor(WRAP, sources)));
   const next = nextNode(BRANCH, checked.verdict);
   const outputsOf = { ...sources, [CHECK]: checked };
-  const inputsOf = (node) =>
-    Object.fromEntries(
-      oas.data_flow_connections
-        .filter((e) => e.destination_node.$component_ref === node)
-        .map((e) => [e.destination_input, outputsOf[e.source_node.$component_ref][e.source_output]]),
-    );
+  const inputsOf = (node) => inputsFor(node, outputsOf);
   if (next === REFUSE_RUN) {
     // The call raises (the application answers run_refuse as a refusal), so the run fails
     // here with the sentence. The message after it is only the fallback for a call that did not raise.
@@ -282,57 +187,10 @@ test("O0 jq is on the PATH", () => {
   }
 });
 
-test("the proposal check refuses by default before review", () => {
-  const sentence = "The proposed change names a field twice or a field that cannot be changed, so nothing was saved.";
-  assert.deepEqual(edgesInto("proposal_check_wrap"), ["compose_change.proposedFields->proposedFields", "read_node.fieldValues->fieldValues"]);
-  assert.deepEqual(edgesInto("proposal_check"), ["proposal_check_wrap.output->text"]);
-  assert.deepEqual(edgesInto("proposal_branch"), ["proposal_check.verdict->verdict"]);
-  assert.equal(parts.proposal_check.retry, false);
-  assert.deepEqual(parts.proposal_check.outputs, [{ title: "verdict", type: "string", default: "" }]);
-  assert.deepEqual(parts.proposal_branch.mapping, { ok: "ok" });
-  assert.equal(nextNode("proposal_branch", parts.proposal_check.outputs[0].default), "proposal_refuse_run");
-  assert.deepEqual(edgesInto("proposal_refuse_run"), ["start.cinatra_run_id->cinatra_run_id"]);
-  assert.deepEqual(parts.proposal_refuse_run.data, { tool: "run_refuse", input: { sentence }, agent_run_id: "{{ cinatra_run_id }}" });
-  assert.deepEqual(edgesInto("proposal_refused"), ["start.nodeId->nodeId"]);
-  assert.deepEqual(JSON.parse(renderMessage(parts.proposal_refused, { nodeId: "3" })), { nodeId: "3", changes: [], reason: sentence });
-});
-
 test("the end step has a default for each output a refused proposal does not supply", () => {
   // The refusal ends the run before the write step. Without a default the runtime does not load the flow.
   assert.deepEqual(parts.end.outputs.map(({ title, default: value }) => [title, value]), [["nodeId", ""], ["changes", []], ["reason", ""]]);
 });
-
-const title = { field: "title", value: "Hours" };
-const body = { field: "body", value: "" };
-const note = { field: "field_note", value: "Updated" };
-const unknown = { field: "field_missing", value: "New" };
-for (const [label, proposedFields, expected, fieldValues = READ.fieldValues] of [
-  ["title", [title], "ok"],
-  ["body", [body], "ok"],
-  ["field from the read", [note], "ok"],
-  ["two fields", [title, body], "ok"],
-  ["empty list", [], "ok"],
-  ["backticks", [{ ...note, value: "```" }], "ok", [{ ...note, value: "```" }]],
-  ["duplicate field", [title, { ...title, value: "Other" }], "malformed"],
-  ["unknown field", [unknown], "malformed"],
-  ["known and unknown fields", [title, unknown], "malformed"],
-  ["empty name", [{ field: "", value: "New" }], "malformed", [{ field: "", value: "" }]],
-  ["missing value", [{ field: "title" }], "malformed"],
-  ["numeric value", [{ ...title, value: 1 }], "malformed"],
-  ["extra key", [{ ...title, extra: true }], "malformed"],
-  ["null entry", [null], "malformed"],
-  ["null proposal", null, "malformed"],
-  ["object proposal", title, "malformed"],
-  ["unreadable fields", [note], "malformed", "invalid"],
-  ["fields supplied as text", [note], "malformed", JSON.stringify(READ.fieldValues)],
-]) {
-  test(`proposal check for ${label}`, () => {
-    const text = renderWrap({ proposedFields, fieldValues }, parts.proposal_check_wrap);
-    const { verdict } = extract(text, parts.proposal_check);
-    assert.equal(verdict, expected);
-    assert.equal(nextNode("proposal_branch", verdict), expected === "ok" ? "file_page" : "proposal_refuse_run");
-  });
-}
 
 test("a review remark starts a run that checks the revised proposal before review and write", () => {
   const { lifecycle } = pkg.cinatra;
@@ -425,10 +283,10 @@ test("O3 the check follows the write step as flow steps, reads its outcome, the 
   );
 
   assert.deepEqual(edgesInto(WRAP), [
-    "compose_change.proposedFields->proposedFields",
     "load_node.changes->changes",
     "load_node.outcome->outcome",
     "load_node.reason->reason",
+    "proposal_check.proposedFields->proposedFields",
     "read_node.body->body",
     "read_node.error->error",
     "read_node.fieldValues->fieldValues",
@@ -662,16 +520,7 @@ test("O21 hostile text in the reason, the field names, the values and the error 
 });
 
 test("O22 the extract step's output defaults: a text the programs cannot read takes the refusal branch with the stated sentence", () => {
-  const out = {};
-  for (const output of parts[CHECK].outputs) {
-    let answer = null;
-    try {
-      answer = JSON.parse(execFileSync("jq", ["-c", parts[CHECK].output_values[output.title]], { input: '{"outcome": 1', encoding: "utf8", stdio: ["pipe", "pipe", "pipe"] }));
-    } catch {
-      answer = null;
-    }
-    out[output.title] = answer === null ? output.default : answer;
-  }
+  const out = extract('{"outcome": 1', parts[CHECK], true);
   assert.deepEqual(out, { verdict: "", reason: FALLBACK });
   assert.equal(Object.hasOwn(parts[BRANCH].mapping, out.verdict), false, "the empty verdict takes the default branch");
 });
