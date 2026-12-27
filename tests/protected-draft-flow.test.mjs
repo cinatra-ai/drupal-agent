@@ -44,7 +44,7 @@ test("a review remark starts a run that checks the revised proposal before revie
     }
     return seen;
   }
-  for (const target of ["file_page", "update_page", "save_draft_revision", "publish_page"]) {
+  for (const target of ["file_page", "update_page", "change_public_page", "publish_page"]) {
     assert.ok(reachableWithout().has(target));
     for (const step of ["proposal_check", "proposal_branch"]) {
       assert.equal(reachableWithout(step).has(target), false, `${target} requires ${step}`);
@@ -57,8 +57,8 @@ test("the README says a refused edit, or a reviewed change that saved nothing, e
   assert.match(readme, /A refused edit ends the run as failed with the reason/);
   assert.match(readme, /a reviewed change that saved nothing ends the run as failed, never as an empty diff/);
   assert.doesNotMatch(readme, /Empty `changes` and empty `reason` mean no field diff/);
-  assert.doesNotMatch(readme, /Refusal writes no content/, "a refusal after writer dispatch may leave a draft");
-  assert.match(readme, /A refusal after dispatch may leave a draft/);
+  assert.doesNotMatch(readme, /Refusal writes no content/, "a write that could not be verified may have been saved");
+  assert.match(readme, /A write that could not be verified may have been saved/);
 });
 
 test("the refusal fallback uses the same output shape and the pack ships no code", () => {
@@ -74,9 +74,10 @@ test("the check uses the start IDs and the actual read", () => {
     start: ["nodeId", "instanceId", "cinatra_run_id"],
     read_node: ["title", "body", "missingFields", "fieldValues", "nodeBundle", "nodeStatus", "nodeLanguage", "error", "address"],
     compose_change: ["proposedFields", "publish"],
+    read_binding: ["binding"],
   };
   assert.deepEqual(edgesInto("proposal_check_wrap"), Object.entries(sources)
-    .flatMap(([node, keys]) => keys.map(k => `${node}.${k}->${k}`)).sort());
+    .flatMap(([node, keys]) => keys.map(k => `${node}.${k}->${k}`)).concat("read_binding.fields->pageFields").sort());
   assert.deepEqual(edgesInto("proposal_check"), ["proposal_check_wrap.output->text"]);
   assert.deepEqual(edgesInto("proposal_branch"), ["proposal_check.verdict->verdict"]);
   assert.deepEqual(edgesInto("write_branch"), ["proposal_check.writeStep->verdict"]);

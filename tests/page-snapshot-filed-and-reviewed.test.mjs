@@ -21,6 +21,9 @@ const ROAD = [
   "start",
   "read_node",
   "compose_change",
+  "public_change_road",
+  "public_change_branch",
+  "read_binding",
   "proposal_check_wrap",
   "proposal_check",
   "proposal_branch",
@@ -31,13 +34,17 @@ const ROAD = [
   "write_branch",
   "update_page",
   "publish_branch",
-  "save_draft_revision",
+  "change_public_page",
+  "public_result",
+  "public_result_branch",
+  "write_refuse_run",
+  "write_refused",
   "publish_page",
   "emit_output",
   "end",
 ];
 
-const WRITE_TOOLS = ["drupal_node_update", "drupal_node_create_draft_revision", "drupal_node_publish"];
+const WRITE_TOOLS = ["drupal_node_update", "drupal_node_publish"];
 
 function part(id) {
   const node = parts[id];
@@ -229,19 +236,26 @@ test("S1 only reviewed writes can run", () => {
     return steps.slice(1).map((to, i) => [steps[i], to]);
   };
   const expected = [
-    ...sequence("start", "proposal_branch"),
+    ...sequence("start", "read_binding"),
+    ["public_change_branch", "proposal_check_wrap"],
+    ...sequence("read_binding", "proposal_branch"),
     ["proposal_branch", "file_page"],
     ["proposal_branch", "emit_output"],
     ["proposal_branch", "proposal_refuse_run"],
     ["proposal_refuse_run", "proposal_refused"],
     ["proposal_refused", "end"],
     ...sequence("file_page", "write_branch"),
-    ...["update_page", "save_draft_revision", "publish_page", "proposal_refuse_run"].map(id => ["write_branch", id]),
+    ...["update_page", "change_public_page", "publish_page", "proposal_refuse_run"].map(id => ["write_branch", id]),
     ["update_page", "publish_branch"],
     ["publish_branch", "publish_page"],
     ["publish_branch", "emit_output"],
     ["publish_branch", "emit_output"],
-    ["save_draft_revision", "emit_output"],
+    ["change_public_page", "public_result"],
+    ["public_result", "public_result_branch"],
+    ["public_result_branch", "emit_output"],
+    ["public_result_branch", "write_refuse_run"],
+    ["write_refuse_run", "write_refused"],
+    ["write_refused", "end"],
     ["publish_page", "emit_output"],
     ["emit_output", "end"],
   ];
@@ -311,6 +325,7 @@ test("S3 the composer proposes fields and explicit publication only", () => {
 function form(proposedFields, read = {}, publish = false) {
   const sources = {
     start: { nodeId: "007", instanceId: "site" },
+    read_binding: {},
     read_node: { title: "Title", body: "Old", fieldValues: [], missingFields: [], nodeStatus: "draft",
       error: { code: "" }, address: "https://example.org/node/7", ...read },
     compose_change: { proposedFields, publish },
@@ -455,8 +470,7 @@ test("S6 the filed words come from the exact fields sent to Drupal", () => {
   const { fieldsJson } = inputsFor("update_page", { proposal_check, start: {} });
   const sent = JSON.parse(fieldsJson);
   assert.deepEqual(sent, Object.fromEntries(proposed.map(({ field, value }) => [field, value])));
-  assert.deepEqual(JSON.parse(proposal_check.expectedFieldsJson),
-    { title: "Title", body: "Old", field_z: "Z", field_a: "A" });
+  assert.equal(proposal_check.expectedBindingJson, "", "an unpublished page is written without a binding");
   assert.deepEqual(raw.excerpts.map(e => [e.region, e.position, e.kind]), [
     ["title", 0, "heading"], ["body", 0, "paragraph"], ["body", 1, "paragraph"],
     ["field_z", 0, "heading"], ["field_z", 1, "list-item"], ["field_z", 2, "list-item"],
@@ -514,6 +528,7 @@ test("a changed draft that also goes public is filed with its changes only", () 
 test("a draft whose body was not read does not go public", () => {
   const answer = extract(renderWrap(inputsFor("proposal_check_wrap", {
     start: { nodeId: "7", instanceId: "site" },
+    read_binding: {},
     read_node: { title: "Title", body: "", fieldValues: [], missingFields: ["body"], nodeStatus: "draft", error: { code: "" }, address: "" },
     compose_change: { proposedFields: [], publish: true },
   })));

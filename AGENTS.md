@@ -46,12 +46,12 @@ The caller parses the final message in `task.history`. Successful runs have an e
 ## Writes
 
 - For an unpublished page, send only changed fields to `drupal_node_update`. Editing and publishing takes two steps, each with its own release. Run `drupal_node_publish` alone if only publication is needed.
-- For an already published page, call `drupal_node_create_draft_revision` once on the same node. Even a request to publish the change saves a draft revision and leaves the live page alone. Pass the language as read and the original values in `expectedFieldsJson` for the stale edit check. The connector checks the saved draft revision.
-- Never send status, create a node or fall back to a live edit. A failed call stops the run. Failure after dispatch may leave a draft. Inspect it before retrying.
+- For a published page, `read_binding` reads the page state with `drupal_node_read_for_edit` before the check. The check refuses when the old value of a changed field differs from that read. After the release, `change_public_page` sends `fieldsJson` and `expectedBindingJson` to `drupal_node_publish`. The change is public at once. The connector answers a refused write as `ok: false` with a sentence; `public_result` reads it, and `write_refuse_run` fails the run with that sentence.
+- Never send status, create a node or write a public page without its binding. A failed call stops the run. A write that could not be verified may have been saved. Inspect the page before retrying.
 
 ## Timeout
 
-The A2A client in `chat/route.ts` uses `timeoutMs: 600_000` (10 minutes). This covers a full read → protected atomic edit cycle including any LLM latency. Do not reduce this timeout without verifying that all Drupal MCP operations complete well within the new limit.
+The A2A client in `chat/route.ts` uses `timeoutMs: 600_000` (10 minutes). This covers a full read, review and write cycle including any LLM latency. Do not reduce this timeout without verifying that all Drupal MCP operations complete well within the new limit.
 
 ## Local dev URL
 

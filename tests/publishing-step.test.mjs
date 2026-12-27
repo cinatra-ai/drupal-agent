@@ -11,7 +11,7 @@ const parts = oas.$referenced_components;
 
 const writes = {
   update_page: ["drupal_node_update", "fieldsJson"],
-  save_draft_revision: ["drupal_node_create_draft_revision", "language", "fieldsJson", "expectedFieldsJson"],
+  change_public_page: ["drupal_node_publish", "fieldsJson", "expectedBindingJson"],
   publish_page: ["drupal_node_publish"],
 };
 const REVIEW_STEP = "page_review_gate";
@@ -44,13 +44,14 @@ test("only fixed writes use a release and the card has no extra rows", () => {
   assert.deepEqual(topLevelIds().filter(id => parts[id].data?.system || parts[id].url?.includes("/api/llm-bridge")),
     ["read_node", "compose_change"]);
   assert.deepEqual(pkg.cinatra.consumes.map(c => c.primitive).sort(),
-    ["drupal_node_get", ...Object.values(writes).map(([tool]) => tool)].sort());
+    ["drupal_node_get", "drupal_node_read_for_edit", ...new Set(Object.values(writes).map(([tool]) => tool))].sort());
 });
 
 for (const [id, [tool, ...extra]] of Object.entries(writes)) {
   test(id + " sends only the checked arguments", () => {
     const node = parts[id];
-    assert.deepEqual(topLevelIds().filter(key => JSON.stringify(parts[key]).includes(tool)), [id]);
+    assert.deepEqual(topLevelIds().filter(key => JSON.stringify(parts[key]).includes(tool)),
+      Object.keys(writes).filter(key => writes[key][0] === tool));
     assert.equal(node.component_type, "ApiNode");
     assert.equal(node.url, "{{CINATRA_BASE_URL}}/api/agents/passthrough");
     assert.equal(node.http_method, "POST");

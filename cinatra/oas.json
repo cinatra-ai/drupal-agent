@@ -88,6 +88,15 @@
       "$component_ref": "compose_change"
     },
     {
+      "$component_ref": "public_change_road"
+    },
+    {
+      "$component_ref": "public_change_branch"
+    },
+    {
+      "$component_ref": "read_binding"
+    },
+    {
       "$component_ref": "proposal_check_wrap"
     },
     {
@@ -118,7 +127,19 @@
       "$component_ref": "publish_branch"
     },
     {
-      "$component_ref": "save_draft_revision"
+      "$component_ref": "change_public_page"
+    },
+    {
+      "$component_ref": "public_result"
+    },
+    {
+      "$component_ref": "public_result_branch"
+    },
+    {
+      "$component_ref": "write_refuse_run"
+    },
+    {
+      "$component_ref": "write_refused"
     },
     {
       "$component_ref": "publish_page"
@@ -153,9 +174,51 @@
     },
     {
       "component_type": "ControlFlowEdge",
-      "name": "compose_change_to_proposal_check_wrap",
+      "name": "compose_change_to_public_change_road",
       "from_node": {
         "$component_ref": "compose_change"
+      },
+      "to_node": {
+        "$component_ref": "public_change_road"
+      }
+    },
+    {
+      "component_type": "ControlFlowEdge",
+      "name": "public_change_road_to_public_change_branch",
+      "from_node": {
+        "$component_ref": "public_change_road"
+      },
+      "to_node": {
+        "$component_ref": "public_change_branch"
+      }
+    },
+    {
+      "component_type": "ControlFlowEdge",
+      "name": "public_change_branch_public_to_read_binding",
+      "from_node": {
+        "$component_ref": "public_change_branch"
+      },
+      "from_branch": "public",
+      "to_node": {
+        "$component_ref": "read_binding"
+      }
+    },
+    {
+      "component_type": "ControlFlowEdge",
+      "name": "public_change_branch_default_to_proposal_check_wrap",
+      "from_node": {
+        "$component_ref": "public_change_branch"
+      },
+      "from_branch": "default",
+      "to_node": {
+        "$component_ref": "proposal_check_wrap"
+      }
+    },
+    {
+      "component_type": "ControlFlowEdge",
+      "name": "read_binding_to_proposal_check_wrap",
+      "from_node": {
+        "$component_ref": "read_binding"
       },
       "to_node": {
         "$component_ref": "proposal_check_wrap"
@@ -267,13 +330,13 @@
     },
     {
       "component_type": "ControlFlowEdge",
-      "name": "write_branch_draft_to_save_draft_revision",
+      "name": "write_branch_public_to_change_public_page",
       "from_node": {
         "$component_ref": "write_branch"
       },
-      "from_branch": "draft",
+      "from_branch": "public",
       "to_node": {
-        "$component_ref": "save_draft_revision"
+        "$component_ref": "change_public_page"
       }
     },
     {
@@ -343,12 +406,64 @@
     },
     {
       "component_type": "ControlFlowEdge",
-      "name": "save_draft_revision_to_emit_output",
+      "name": "change_public_page_to_public_result",
       "from_node": {
-        "$component_ref": "save_draft_revision"
+        "$component_ref": "change_public_page"
       },
       "to_node": {
+        "$component_ref": "public_result"
+      }
+    },
+    {
+      "component_type": "ControlFlowEdge",
+      "name": "public_result_to_public_result_branch",
+      "from_node": {
+        "$component_ref": "public_result"
+      },
+      "to_node": {
+        "$component_ref": "public_result_branch"
+      }
+    },
+    {
+      "component_type": "ControlFlowEdge",
+      "name": "public_result_branch_saved_to_emit_output",
+      "from_node": {
+        "$component_ref": "public_result_branch"
+      },
+      "from_branch": "saved",
+      "to_node": {
         "$component_ref": "emit_output"
+      }
+    },
+    {
+      "component_type": "ControlFlowEdge",
+      "name": "public_result_branch_default_to_write_refuse_run",
+      "from_node": {
+        "$component_ref": "public_result_branch"
+      },
+      "from_branch": "default",
+      "to_node": {
+        "$component_ref": "write_refuse_run"
+      }
+    },
+    {
+      "component_type": "ControlFlowEdge",
+      "name": "write_refuse_run_to_write_refused",
+      "from_node": {
+        "$component_ref": "write_refuse_run"
+      },
+      "to_node": {
+        "$component_ref": "write_refused"
+      }
+    },
+    {
+      "component_type": "ControlFlowEdge",
+      "name": "write_refused_to_end",
+      "from_node": {
+        "$component_ref": "write_refused"
+      },
+      "to_node": {
+        "$component_ref": "end"
       }
     },
     {
@@ -492,6 +607,102 @@
         "$component_ref": "compose_change"
       },
       "destination_input": "agent_run_id"
+    },
+    {
+      "component_type": "DataFlowEdge",
+      "name": "read_node_nodeStatus_to_public_change_road_nodeStatus",
+      "source_node": {
+        "$component_ref": "read_node"
+      },
+      "source_output": "nodeStatus",
+      "destination_node": {
+        "$component_ref": "public_change_road"
+      },
+      "destination_input": "nodeStatus"
+    },
+    {
+      "component_type": "DataFlowEdge",
+      "name": "compose_change_proposedFields_to_public_change_road_proposedFields",
+      "source_node": {
+        "$component_ref": "compose_change"
+      },
+      "source_output": "proposedFields",
+      "destination_node": {
+        "$component_ref": "public_change_road"
+      },
+      "destination_input": "proposedFields"
+    },
+    {
+      "component_type": "DataFlowEdge",
+      "name": "public_change_road_output_to_public_change_branch_verdict",
+      "source_node": {
+        "$component_ref": "public_change_road"
+      },
+      "source_output": "output",
+      "destination_node": {
+        "$component_ref": "public_change_branch"
+      },
+      "destination_input": "verdict"
+    },
+    {
+      "component_type": "DataFlowEdge",
+      "name": "start_instanceId_to_read_binding_instanceId",
+      "source_node": {
+        "$component_ref": "start"
+      },
+      "source_output": "instanceId",
+      "destination_node": {
+        "$component_ref": "read_binding"
+      },
+      "destination_input": "instanceId"
+    },
+    {
+      "component_type": "DataFlowEdge",
+      "name": "start_nodeId_to_read_binding_nodeId",
+      "source_node": {
+        "$component_ref": "start"
+      },
+      "source_output": "nodeId",
+      "destination_node": {
+        "$component_ref": "read_binding"
+      },
+      "destination_input": "nodeId"
+    },
+    {
+      "component_type": "DataFlowEdge",
+      "name": "start_cinatra_run_id_to_read_binding_agent_run_id",
+      "source_node": {
+        "$component_ref": "start"
+      },
+      "source_output": "cinatra_run_id",
+      "destination_node": {
+        "$component_ref": "read_binding"
+      },
+      "destination_input": "agent_run_id"
+    },
+    {
+      "component_type": "DataFlowEdge",
+      "name": "read_binding_binding_to_proposal_check_wrap_binding",
+      "source_node": {
+        "$component_ref": "read_binding"
+      },
+      "source_output": "binding",
+      "destination_node": {
+        "$component_ref": "proposal_check_wrap"
+      },
+      "destination_input": "binding"
+    },
+    {
+      "component_type": "DataFlowEdge",
+      "name": "read_binding_fields_to_proposal_check_wrap_pageFields",
+      "source_node": {
+        "$component_ref": "read_binding"
+      },
+      "source_output": "fields",
+      "destination_node": {
+        "$component_ref": "proposal_check_wrap"
+      },
+      "destination_input": "pageFields"
     },
     {
       "component_type": "DataFlowEdge",
@@ -855,75 +1066,135 @@
     },
     {
       "component_type": "DataFlowEdge",
-      "name": "proposal_check_to_save_draft_revision_instanceId",
+      "name": "proposal_check_instanceId_to_change_public_page_instanceId",
       "source_node": {
         "$component_ref": "proposal_check"
       },
       "source_output": "instanceId",
       "destination_node": {
-        "$component_ref": "save_draft_revision"
+        "$component_ref": "change_public_page"
       },
       "destination_input": "instanceId"
     },
     {
       "component_type": "DataFlowEdge",
-      "name": "proposal_check_to_save_draft_revision_nodeId",
+      "name": "proposal_check_nodeId_to_change_public_page_nodeId",
       "source_node": {
         "$component_ref": "proposal_check"
       },
       "source_output": "nodeId",
       "destination_node": {
-        "$component_ref": "save_draft_revision"
+        "$component_ref": "change_public_page"
       },
       "destination_input": "nodeId"
     },
     {
       "component_type": "DataFlowEdge",
-      "name": "proposal_check_to_save_draft_revision_language",
-      "source_node": {
-        "$component_ref": "proposal_check"
-      },
-      "source_output": "language",
-      "destination_node": {
-        "$component_ref": "save_draft_revision"
-      },
-      "destination_input": "language"
-    },
-    {
-      "component_type": "DataFlowEdge",
-      "name": "proposal_check_to_save_draft_revision_fieldsJson",
+      "name": "proposal_check_fieldsJson_to_change_public_page_fieldsJson",
       "source_node": {
         "$component_ref": "proposal_check"
       },
       "source_output": "fieldsJson",
       "destination_node": {
-        "$component_ref": "save_draft_revision"
+        "$component_ref": "change_public_page"
       },
       "destination_input": "fieldsJson"
     },
     {
       "component_type": "DataFlowEdge",
-      "name": "proposal_check_to_save_draft_revision_expectedFieldsJson",
+      "name": "proposal_check_expectedBindingJson_to_change_public_page_expectedBindingJson",
       "source_node": {
         "$component_ref": "proposal_check"
       },
-      "source_output": "expectedFieldsJson",
+      "source_output": "expectedBindingJson",
       "destination_node": {
-        "$component_ref": "save_draft_revision"
+        "$component_ref": "change_public_page"
       },
-      "destination_input": "expectedFieldsJson"
+      "destination_input": "expectedBindingJson"
     },
     {
       "component_type": "DataFlowEdge",
-      "name": "start_to_save_draft_revision_agent_run_id",
+      "name": "start_cinatra_run_id_to_change_public_page_agent_run_id",
       "source_node": {
         "$component_ref": "start"
       },
       "source_output": "cinatra_run_id",
       "destination_node": {
-        "$component_ref": "save_draft_revision"
+        "$component_ref": "change_public_page"
       },
       "destination_input": "agent_run_id"
+    },
+    {
+      "component_type": "DataFlowEdge",
+      "name": "change_public_page_ok_to_public_result_ok",
+      "source_node": {
+        "$component_ref": "change_public_page"
+      },
+      "source_output": "ok",
+      "destination_node": {
+        "$component_ref": "public_result"
+      },
+      "destination_input": "ok"
+    },
+    {
+      "component_type": "DataFlowEdge",
+      "name": "public_result_output_to_public_result_branch_verdict",
+      "source_node": {
+        "$component_ref": "public_result"
+      },
+      "source_output": "output",
+      "destination_node": {
+        "$component_ref": "public_result_branch"
+      },
+      "destination_input": "verdict"
+    },
+    {
+      "component_type": "DataFlowEdge",
+      "name": "change_public_page_message_to_write_refuse_run_sentence",
+      "source_node": {
+        "$component_ref": "change_public_page"
+      },
+      "source_output": "message",
+      "destination_node": {
+        "$component_ref": "write_refuse_run"
+      },
+      "destination_input": "sentence"
+    },
+    {
+      "component_type": "DataFlowEdge",
+      "name": "start_cinatra_run_id_to_write_refuse_run_cinatra_run_id",
+      "source_node": {
+        "$component_ref": "start"
+      },
+      "source_output": "cinatra_run_id",
+      "destination_node": {
+        "$component_ref": "write_refuse_run"
+      },
+      "destination_input": "cinatra_run_id"
+    },
+    {
+      "component_type": "DataFlowEdge",
+      "name": "start_nodeId_to_write_refused_nodeId",
+      "source_node": {
+        "$component_ref": "start"
+      },
+      "source_output": "nodeId",
+      "destination_node": {
+        "$component_ref": "write_refused"
+      },
+      "destination_input": "nodeId"
+    },
+    {
+      "component_type": "DataFlowEdge",
+      "name": "change_public_page_message_to_write_refused_reason",
+      "source_node": {
+        "$component_ref": "change_public_page"
+      },
+      "source_output": "message",
+      "destination_node": {
+        "$component_ref": "write_refused"
+      },
+      "destination_input": "reason"
     },
     {
       "component_type": "DataFlowEdge",
@@ -1289,6 +1560,134 @@
         }
       }
     },
+    "public_change_road": {
+      "component_type": "PluginTemplateNode",
+      "id": "public_change_road",
+      "name": "Look whether a public page changes",
+      "metadata": {
+        "cinatra": {
+          "riskClass": "read_only",
+          "requiresApproval": false
+        }
+      },
+      "inputs": [
+        {
+          "title": "nodeStatus",
+          "type": "string",
+          "default": ""
+        },
+        {
+          "title": "proposedFields",
+          "type": "array",
+          "json_schema": {
+            "items": {
+              "type": "object",
+              "properties": {
+                "field": {
+                  "type": "string"
+                },
+                "value": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "field",
+                "value"
+              ],
+              "additionalProperties": false
+            }
+          }
+        }
+      ],
+      "outputs": [
+        {
+          "title": "output",
+          "type": "string"
+        }
+      ],
+      "branches": [
+        "next"
+      ],
+      "input_mapping": {},
+      "output_mapping": {},
+      "template": "{# pyagentspec-input-hint (do not remove): {{ nodeStatus }} {{ proposedFields }} #}{% if nodeStatus == \"published\" and proposedFields %}public{% else %}other{% endif %}",
+      "component_plugin_name": "NodesPlugin",
+      "component_plugin_version": "26.1.0"
+    },
+    "public_change_branch": {
+      "component_type": "BranchingNode",
+      "id": "public_change_branch",
+      "name": "Choose whether to read the binding",
+      "metadata": {
+        "cinatra": {
+          "riskClass": "read_only",
+          "requiresApproval": false
+        }
+      },
+      "inputs": [
+        {
+          "title": "verdict",
+          "type": "string"
+        }
+      ],
+      "outputs": [],
+      "branches": [
+        "default",
+        "public"
+      ],
+      "mapping": {
+        "public": "public"
+      }
+    },
+    "read_binding": {
+      "component_type": "ApiNode",
+      "id": "read_binding",
+      "name": "Read the state of the public page",
+      "url": "{{CINATRA_BASE_URL}}/api/agents/passthrough",
+      "http_method": "POST",
+      "data": {
+        "tool": "drupal_node_read_for_edit",
+        "input": {
+          "instanceId": "{{ instanceId }}",
+          "nid": "{{ nodeId }}"
+        },
+        "agent_run_id": "{{ agent_run_id }}"
+      },
+      "inputs": [
+        {
+          "title": "instanceId",
+          "type": "string"
+        },
+        {
+          "title": "nodeId",
+          "type": "string"
+        },
+        {
+          "title": "agent_run_id",
+          "type": "string"
+        }
+      ],
+      "outputs": [
+        {
+          "title": "binding",
+          "type": "object",
+          "default": {}
+        },
+        {
+          "title": "fields",
+          "type": "object",
+          "default": {}
+        }
+      ],
+      "metadata": {
+        "cinatra": {
+          "riskClass": "read_only",
+          "requiresApproval": false,
+          "packageName": "@cinatra-ai/drupal-agent",
+          "description": "Read the state that the write is bound to. The write is refused when the page changed since."
+        }
+      }
+    },
     "proposal_check_wrap": {
       "component_type": "PluginTemplateNode",
       "id": "proposal_check_wrap",
@@ -1424,6 +1823,16 @@
           "title": "cinatra_run_id",
           "type": "string",
           "default": ""
+        },
+        {
+          "title": "binding",
+          "type": "object",
+          "default": {}
+        },
+        {
+          "title": "pageFields",
+          "type": "object",
+          "default": {}
         }
       ],
       "outputs": [
@@ -1437,7 +1846,7 @@
       ],
       "input_mapping": {},
       "output_mapping": {},
-      "template": "{# pyagentspec-input-hint (do not remove): {{ proposedFields }} {{ fieldValues }} {{ title }} {{ body }} {{ missingFields }} {{ nodeStatus }} {{ nodeLanguage }} {{ error }} {{ nodeId }} {{ instanceId }} {{ address }} {{ nodeBundle }} {{ publish }} {{ cinatra_run_id }} #}{\"proposedFields\": {{ proposedFields | tojson | replace('`', '\\\\u0060') }}, \"fieldValues\": {{ fieldValues | tojson | replace('`', '\\\\u0060') }}, \"title\": {{ title | tojson | replace('`', '\\\\u0060') }}, \"body\": {{ body | tojson | replace('`', '\\\\u0060') }}, \"missingFields\": {{ missingFields | tojson | replace('`', '\\\\u0060') }}, \"nodeStatus\": {{ nodeStatus | tojson | replace('`', '\\\\u0060') }}, \"nodeLanguage\": {{ nodeLanguage | tojson | replace('`', '\\\\u0060') }}, \"error\": {{ error | tojson | replace('`', '\\\\u0060') }}, \"nodeId\": {{ nodeId | tojson | replace('`', '\\\\u0060') }}, \"instanceId\": {{ instanceId | tojson | replace('`', '\\\\u0060') }}, \"address\": {{ address | tojson | replace('`', '\\\\u0060') }}, \"nodeBundle\": {{ nodeBundle | tojson | replace('`', '\\\\u0060') }}, \"publish\": {{ publish | tojson | replace('`', '\\\\u0060') }}, \"cinatra_run_id\": {{ cinatra_run_id | tojson | replace('`', '\\\\u0060') }}}",
+      "template": "{# pyagentspec-input-hint (do not remove): {{ proposedFields }} {{ fieldValues }} {{ title }} {{ body }} {{ missingFields }} {{ nodeStatus }} {{ nodeLanguage }} {{ error }} {{ nodeId }} {{ instanceId }} {{ address }} {{ nodeBundle }} {{ publish }} {{ cinatra_run_id }} {{ binding }} {{ pageFields }} #}{\"proposedFields\": {{ proposedFields | tojson | replace('`', '\\\\u0060') }}, \"fieldValues\": {{ fieldValues | tojson | replace('`', '\\\\u0060') }}, \"title\": {{ title | tojson | replace('`', '\\\\u0060') }}, \"body\": {{ body | tojson | replace('`', '\\\\u0060') }}, \"missingFields\": {{ missingFields | tojson | replace('`', '\\\\u0060') }}, \"nodeStatus\": {{ nodeStatus | tojson | replace('`', '\\\\u0060') }}, \"nodeLanguage\": {{ nodeLanguage | tojson | replace('`', '\\\\u0060') }}, \"error\": {{ error | tojson | replace('`', '\\\\u0060') }}, \"nodeId\": {{ nodeId | tojson | replace('`', '\\\\u0060') }}, \"instanceId\": {{ instanceId | tojson | replace('`', '\\\\u0060') }}, \"address\": {{ address | tojson | replace('`', '\\\\u0060') }}, \"nodeBundle\": {{ nodeBundle | tojson | replace('`', '\\\\u0060') }}, \"publish\": {{ publish | tojson | replace('`', '\\\\u0060') }}, \"cinatra_run_id\": {{ cinatra_run_id | tojson | replace('`', '\\\\u0060') }}, \"binding\": {{ binding | tojson | replace('`', '\\\\u0060') }}, \"pageFields\": {{ pageFields | tojson | replace('`', '\\\\u0060') }}}",
       "component_plugin_name": "NodesPlugin",
       "component_plugin_version": "26.1.0"
     },
@@ -1490,17 +1899,12 @@
           "default": ""
         },
         {
-          "title": "language",
-          "type": "string",
-          "default": ""
-        },
-        {
           "title": "fieldsJson",
           "type": "string",
           "default": ""
         },
         {
-          "title": "expectedFieldsJson",
+          "title": "expectedBindingJson",
           "type": "string",
           "default": ""
         },
@@ -1555,17 +1959,16 @@
       "input_mapping": {},
       "output_mapping": {},
       "output_values": {
-        "verdict": "def custom: test(\"\\\\Afield_[a-z0-9_]+\\\\z\"); def entries_ok: type == \"array\" and all(.[]; type == \"object\" and keys == [\"field\",\"value\"] and (.field | type == \"string\" and length > 0) and (.value | type == \"string\")) and length == (map(.field) | unique | length); def read_ok: (.nodeId | type == \"string\" and test(\"\\\\A0*[1-9][0-9]*\\\\z\")) and (.instanceId | type == \"string\" and length > 0) and (.error | type == \"object\" and .code == \"\") and (.title | type == \"string\") and (.body | type == \"string\") and (.missingFields == [] or .missingFields == [\"body\"]) and (.fieldValues | entries_ok and all(.[]; .field | custom)); def normalized: if test(\"\\\\A[\\\\s\\uFEFF]*\\\\z\") then \"\" else . end; def refuse($why): {verdict:\"refused\",refusal:$why}; def check: if read_ok | not then refuse(\"The page could not be read, so no edit can be saved.\") elif .nodeStatus != \"published\" and .nodeStatus != \"draft\" then refuse(\"The page's status was not read as published or draft, so no edit can be saved.\") else ((reduce .fieldValues[] as $r ({}; .[$r.field] = $r.value)) + {title,body}) as $old | if (.proposedFields | entries_ok and all(.[]; .field as $f | ($f == \"title\" or $f == \"body\" or ($f | custom)) and ($old | has($f)))) | not then refuse(\"The proposed change names a field twice or a field that cannot be changed, so nothing was saved.\") elif .missingFields != [] and any(.proposedFields[]; .field == \"body\") then refuse(\"The page could not be read, so no edit can be saved.\") else .proposedFields |= map(select((.value | normalized) != ($old[.field] | normalized))) | (.proposedFields | map(.field)) as $changed | if any(.proposedFields[]; (.value | normalized) == \"\") then refuse(\"A field cannot be emptied by this agent, so nothing was saved.\") elif $changed != [] and .nodeStatus == \"published\" and (.nodeLanguage | type == \"string\" and test(\"\\\\A[a-zA-Z0-9_-]+\\\\z\") | not) then refuse(\"The page's language was not read, so no edit can be saved.\") elif $changed == [] and (.nodeStatus != \"draft\" or .publish != true) then {verdict:\"no_change\",refusal:\"\",changes:[]}\nelif $changed == [] and .missingFields != [] then refuse(\"The page could not be read, so no edit can be saved.\")\nelse (.proposedFields | map({field,before:$old[.field],after:.value})) as $changes\n| (reduce $changes[] as $c ({}; .[$c.field] = $c.after) | tojson) as $fields\n| (reduce $changes[] as $c ({}; .[$c.field] = $c.before) | tojson) as $expected\n| (if $changes == [] then \"publish\" elif .nodeStatus == \"published\" then \"draft\" else \"update\" end) as $step\n| ({instanceId,nodeId,agent_run_id:(.cinatra_run_id // \"\")}\n   + (if $step == \"publish\" then {} elif $step == \"update\" then {fieldsJson:$fields}\n      else {language:.nodeLanguage,fieldsJson:$fields,expectedFieldsJson:$expected} end)) as $inputs\n| if ($inputs | tojson | utf8bytelength) > 65536 then refuse(\"The change is too long to be released, so nothing was saved.\")\n  else {verdict:\"write\",refusal:\"\",writeStep:$step,publishAfter:(if $step == \"update\" and .publish == true then \"yes\" else \"no\" end),\n        fieldsJson:$fields,expectedFieldsJson:$expected,changes:$changes} end end end end;\ndef proposal: (if .nodeId | type == \"string\" then .nodeId |= sub(\"^0+\";\"\") else . end)\n| {instanceId,nodeId,language:.nodeLanguage,writeStep:\"\",publishAfter:\"no\",fieldsJson:\"\",expectedFieldsJson:\"\",changes:[]} + check; proposal | .verdict",
-        "refusal": "def custom: test(\"\\\\Afield_[a-z0-9_]+\\\\z\"); def entries_ok: type == \"array\" and all(.[]; type == \"object\" and keys == [\"field\",\"value\"] and (.field | type == \"string\" and length > 0) and (.value | type == \"string\")) and length == (map(.field) | unique | length); def read_ok: (.nodeId | type == \"string\" and test(\"\\\\A0*[1-9][0-9]*\\\\z\")) and (.instanceId | type == \"string\" and length > 0) and (.error | type == \"object\" and .code == \"\") and (.title | type == \"string\") and (.body | type == \"string\") and (.missingFields == [] or .missingFields == [\"body\"]) and (.fieldValues | entries_ok and all(.[]; .field | custom)); def normalized: if test(\"\\\\A[\\\\s\\uFEFF]*\\\\z\") then \"\" else . end; def refuse($why): {verdict:\"refused\",refusal:$why}; def check: if read_ok | not then refuse(\"The page could not be read, so no edit can be saved.\") elif .nodeStatus != \"published\" and .nodeStatus != \"draft\" then refuse(\"The page's status was not read as published or draft, so no edit can be saved.\") else ((reduce .fieldValues[] as $r ({}; .[$r.field] = $r.value)) + {title,body}) as $old | if (.proposedFields | entries_ok and all(.[]; .field as $f | ($f == \"title\" or $f == \"body\" or ($f | custom)) and ($old | has($f)))) | not then refuse(\"The proposed change names a field twice or a field that cannot be changed, so nothing was saved.\") elif .missingFields != [] and any(.proposedFields[]; .field == \"body\") then refuse(\"The page could not be read, so no edit can be saved.\") else .proposedFields |= map(select((.value | normalized) != ($old[.field] | normalized))) | (.proposedFields | map(.field)) as $changed | if any(.proposedFields[]; (.value | normalized) == \"\") then refuse(\"A field cannot be emptied by this agent, so nothing was saved.\") elif $changed != [] and .nodeStatus == \"published\" and (.nodeLanguage | type == \"string\" and test(\"\\\\A[a-zA-Z0-9_-]+\\\\z\") | not) then refuse(\"The page's language was not read, so no edit can be saved.\") elif $changed == [] and (.nodeStatus != \"draft\" or .publish != true) then {verdict:\"no_change\",refusal:\"\",changes:[]}\nelif $changed == [] and .missingFields != [] then refuse(\"The page could not be read, so no edit can be saved.\")\nelse (.proposedFields | map({field,before:$old[.field],after:.value})) as $changes\n| (reduce $changes[] as $c ({}; .[$c.field] = $c.after) | tojson) as $fields\n| (reduce $changes[] as $c ({}; .[$c.field] = $c.before) | tojson) as $expected\n| (if $changes == [] then \"publish\" elif .nodeStatus == \"published\" then \"draft\" else \"update\" end) as $step\n| ({instanceId,nodeId,agent_run_id:(.cinatra_run_id // \"\")}\n   + (if $step == \"publish\" then {} elif $step == \"update\" then {fieldsJson:$fields}\n      else {language:.nodeLanguage,fieldsJson:$fields,expectedFieldsJson:$expected} end)) as $inputs\n| if ($inputs | tojson | utf8bytelength) > 65536 then refuse(\"The change is too long to be released, so nothing was saved.\")\n  else {verdict:\"write\",refusal:\"\",writeStep:$step,publishAfter:(if $step == \"update\" and .publish == true then \"yes\" else \"no\" end),\n        fieldsJson:$fields,expectedFieldsJson:$expected,changes:$changes} end end end end;\ndef proposal: (if .nodeId | type == \"string\" then .nodeId |= sub(\"^0+\";\"\") else . end)\n| {instanceId,nodeId,language:.nodeLanguage,writeStep:\"\",publishAfter:\"no\",fieldsJson:\"\",expectedFieldsJson:\"\",changes:[]} + check; proposal | .refusal",
-        "writeStep": "def custom: test(\"\\\\Afield_[a-z0-9_]+\\\\z\"); def entries_ok: type == \"array\" and all(.[]; type == \"object\" and keys == [\"field\",\"value\"] and (.field | type == \"string\" and length > 0) and (.value | type == \"string\")) and length == (map(.field) | unique | length); def read_ok: (.nodeId | type == \"string\" and test(\"\\\\A0*[1-9][0-9]*\\\\z\")) and (.instanceId | type == \"string\" and length > 0) and (.error | type == \"object\" and .code == \"\") and (.title | type == \"string\") and (.body | type == \"string\") and (.missingFields == [] or .missingFields == [\"body\"]) and (.fieldValues | entries_ok and all(.[]; .field | custom)); def normalized: if test(\"\\\\A[\\\\s\\uFEFF]*\\\\z\") then \"\" else . end; def refuse($why): {verdict:\"refused\",refusal:$why}; def check: if read_ok | not then refuse(\"The page could not be read, so no edit can be saved.\") elif .nodeStatus != \"published\" and .nodeStatus != \"draft\" then refuse(\"The page's status was not read as published or draft, so no edit can be saved.\") else ((reduce .fieldValues[] as $r ({}; .[$r.field] = $r.value)) + {title,body}) as $old | if (.proposedFields | entries_ok and all(.[]; .field as $f | ($f == \"title\" or $f == \"body\" or ($f | custom)) and ($old | has($f)))) | not then refuse(\"The proposed change names a field twice or a field that cannot be changed, so nothing was saved.\") elif .missingFields != [] and any(.proposedFields[]; .field == \"body\") then refuse(\"The page could not be read, so no edit can be saved.\") else .proposedFields |= map(select((.value | normalized) != ($old[.field] | normalized))) | (.proposedFields | map(.field)) as $changed | if any(.proposedFields[]; (.value | normalized) == \"\") then refuse(\"A field cannot be emptied by this agent, so nothing was saved.\") elif $changed != [] and .nodeStatus == \"published\" and (.nodeLanguage | type == \"string\" and test(\"\\\\A[a-zA-Z0-9_-]+\\\\z\") | not) then refuse(\"The page's language was not read, so no edit can be saved.\") elif $changed == [] and (.nodeStatus != \"draft\" or .publish != true) then {verdict:\"no_change\",refusal:\"\",changes:[]}\nelif $changed == [] and .missingFields != [] then refuse(\"The page could not be read, so no edit can be saved.\")\nelse (.proposedFields | map({field,before:$old[.field],after:.value})) as $changes\n| (reduce $changes[] as $c ({}; .[$c.field] = $c.after) | tojson) as $fields\n| (reduce $changes[] as $c ({}; .[$c.field] = $c.before) | tojson) as $expected\n| (if $changes == [] then \"publish\" elif .nodeStatus == \"published\" then \"draft\" else \"update\" end) as $step\n| ({instanceId,nodeId,agent_run_id:(.cinatra_run_id // \"\")}\n   + (if $step == \"publish\" then {} elif $step == \"update\" then {fieldsJson:$fields}\n      else {language:.nodeLanguage,fieldsJson:$fields,expectedFieldsJson:$expected} end)) as $inputs\n| if ($inputs | tojson | utf8bytelength) > 65536 then refuse(\"The change is too long to be released, so nothing was saved.\")\n  else {verdict:\"write\",refusal:\"\",writeStep:$step,publishAfter:(if $step == \"update\" and .publish == true then \"yes\" else \"no\" end),\n        fieldsJson:$fields,expectedFieldsJson:$expected,changes:$changes} end end end end;\ndef proposal: (if .nodeId | type == \"string\" then .nodeId |= sub(\"^0+\";\"\") else . end)\n| {instanceId,nodeId,language:.nodeLanguage,writeStep:\"\",publishAfter:\"no\",fieldsJson:\"\",expectedFieldsJson:\"\",changes:[]} + check; proposal | .writeStep",
-        "publishAfter": "def custom: test(\"\\\\Afield_[a-z0-9_]+\\\\z\"); def entries_ok: type == \"array\" and all(.[]; type == \"object\" and keys == [\"field\",\"value\"] and (.field | type == \"string\" and length > 0) and (.value | type == \"string\")) and length == (map(.field) | unique | length); def read_ok: (.nodeId | type == \"string\" and test(\"\\\\A0*[1-9][0-9]*\\\\z\")) and (.instanceId | type == \"string\" and length > 0) and (.error | type == \"object\" and .code == \"\") and (.title | type == \"string\") and (.body | type == \"string\") and (.missingFields == [] or .missingFields == [\"body\"]) and (.fieldValues | entries_ok and all(.[]; .field | custom)); def normalized: if test(\"\\\\A[\\\\s\\uFEFF]*\\\\z\") then \"\" else . end; def refuse($why): {verdict:\"refused\",refusal:$why}; def check: if read_ok | not then refuse(\"The page could not be read, so no edit can be saved.\") elif .nodeStatus != \"published\" and .nodeStatus != \"draft\" then refuse(\"The page's status was not read as published or draft, so no edit can be saved.\") else ((reduce .fieldValues[] as $r ({}; .[$r.field] = $r.value)) + {title,body}) as $old | if (.proposedFields | entries_ok and all(.[]; .field as $f | ($f == \"title\" or $f == \"body\" or ($f | custom)) and ($old | has($f)))) | not then refuse(\"The proposed change names a field twice or a field that cannot be changed, so nothing was saved.\") elif .missingFields != [] and any(.proposedFields[]; .field == \"body\") then refuse(\"The page could not be read, so no edit can be saved.\") else .proposedFields |= map(select((.value | normalized) != ($old[.field] | normalized))) | (.proposedFields | map(.field)) as $changed | if any(.proposedFields[]; (.value | normalized) == \"\") then refuse(\"A field cannot be emptied by this agent, so nothing was saved.\") elif $changed != [] and .nodeStatus == \"published\" and (.nodeLanguage | type == \"string\" and test(\"\\\\A[a-zA-Z0-9_-]+\\\\z\") | not) then refuse(\"The page's language was not read, so no edit can be saved.\") elif $changed == [] and (.nodeStatus != \"draft\" or .publish != true) then {verdict:\"no_change\",refusal:\"\",changes:[]}\nelif $changed == [] and .missingFields != [] then refuse(\"The page could not be read, so no edit can be saved.\")\nelse (.proposedFields | map({field,before:$old[.field],after:.value})) as $changes\n| (reduce $changes[] as $c ({}; .[$c.field] = $c.after) | tojson) as $fields\n| (reduce $changes[] as $c ({}; .[$c.field] = $c.before) | tojson) as $expected\n| (if $changes == [] then \"publish\" elif .nodeStatus == \"published\" then \"draft\" else \"update\" end) as $step\n| ({instanceId,nodeId,agent_run_id:(.cinatra_run_id // \"\")}\n   + (if $step == \"publish\" then {} elif $step == \"update\" then {fieldsJson:$fields}\n      else {language:.nodeLanguage,fieldsJson:$fields,expectedFieldsJson:$expected} end)) as $inputs\n| if ($inputs | tojson | utf8bytelength) > 65536 then refuse(\"The change is too long to be released, so nothing was saved.\")\n  else {verdict:\"write\",refusal:\"\",writeStep:$step,publishAfter:(if $step == \"update\" and .publish == true then \"yes\" else \"no\" end),\n        fieldsJson:$fields,expectedFieldsJson:$expected,changes:$changes} end end end end;\ndef proposal: (if .nodeId | type == \"string\" then .nodeId |= sub(\"^0+\";\"\") else . end)\n| {instanceId,nodeId,language:.nodeLanguage,writeStep:\"\",publishAfter:\"no\",fieldsJson:\"\",expectedFieldsJson:\"\",changes:[]} + check; proposal | .publishAfter",
-        "instanceId": "def custom: test(\"\\\\Afield_[a-z0-9_]+\\\\z\"); def entries_ok: type == \"array\" and all(.[]; type == \"object\" and keys == [\"field\",\"value\"] and (.field | type == \"string\" and length > 0) and (.value | type == \"string\")) and length == (map(.field) | unique | length); def read_ok: (.nodeId | type == \"string\" and test(\"\\\\A0*[1-9][0-9]*\\\\z\")) and (.instanceId | type == \"string\" and length > 0) and (.error | type == \"object\" and .code == \"\") and (.title | type == \"string\") and (.body | type == \"string\") and (.missingFields == [] or .missingFields == [\"body\"]) and (.fieldValues | entries_ok and all(.[]; .field | custom)); def normalized: if test(\"\\\\A[\\\\s\\uFEFF]*\\\\z\") then \"\" else . end; def refuse($why): {verdict:\"refused\",refusal:$why}; def check: if read_ok | not then refuse(\"The page could not be read, so no edit can be saved.\") elif .nodeStatus != \"published\" and .nodeStatus != \"draft\" then refuse(\"The page's status was not read as published or draft, so no edit can be saved.\") else ((reduce .fieldValues[] as $r ({}; .[$r.field] = $r.value)) + {title,body}) as $old | if (.proposedFields | entries_ok and all(.[]; .field as $f | ($f == \"title\" or $f == \"body\" or ($f | custom)) and ($old | has($f)))) | not then refuse(\"The proposed change names a field twice or a field that cannot be changed, so nothing was saved.\") elif .missingFields != [] and any(.proposedFields[]; .field == \"body\") then refuse(\"The page could not be read, so no edit can be saved.\") else .proposedFields |= map(select((.value | normalized) != ($old[.field] | normalized))) | (.proposedFields | map(.field)) as $changed | if any(.proposedFields[]; (.value | normalized) == \"\") then refuse(\"A field cannot be emptied by this agent, so nothing was saved.\") elif $changed != [] and .nodeStatus == \"published\" and (.nodeLanguage | type == \"string\" and test(\"\\\\A[a-zA-Z0-9_-]+\\\\z\") | not) then refuse(\"The page's language was not read, so no edit can be saved.\") elif $changed == [] and (.nodeStatus != \"draft\" or .publish != true) then {verdict:\"no_change\",refusal:\"\",changes:[]}\nelif $changed == [] and .missingFields != [] then refuse(\"The page could not be read, so no edit can be saved.\")\nelse (.proposedFields | map({field,before:$old[.field],after:.value})) as $changes\n| (reduce $changes[] as $c ({}; .[$c.field] = $c.after) | tojson) as $fields\n| (reduce $changes[] as $c ({}; .[$c.field] = $c.before) | tojson) as $expected\n| (if $changes == [] then \"publish\" elif .nodeStatus == \"published\" then \"draft\" else \"update\" end) as $step\n| ({instanceId,nodeId,agent_run_id:(.cinatra_run_id // \"\")}\n   + (if $step == \"publish\" then {} elif $step == \"update\" then {fieldsJson:$fields}\n      else {language:.nodeLanguage,fieldsJson:$fields,expectedFieldsJson:$expected} end)) as $inputs\n| if ($inputs | tojson | utf8bytelength) > 65536 then refuse(\"The change is too long to be released, so nothing was saved.\")\n  else {verdict:\"write\",refusal:\"\",writeStep:$step,publishAfter:(if $step == \"update\" and .publish == true then \"yes\" else \"no\" end),\n        fieldsJson:$fields,expectedFieldsJson:$expected,changes:$changes} end end end end;\ndef proposal: (if .nodeId | type == \"string\" then .nodeId |= sub(\"^0+\";\"\") else . end)\n| {instanceId,nodeId,language:.nodeLanguage,writeStep:\"\",publishAfter:\"no\",fieldsJson:\"\",expectedFieldsJson:\"\",changes:[]} + check; proposal | .instanceId",
-        "nodeId": "def custom: test(\"\\\\Afield_[a-z0-9_]+\\\\z\"); def entries_ok: type == \"array\" and all(.[]; type == \"object\" and keys == [\"field\",\"value\"] and (.field | type == \"string\" and length > 0) and (.value | type == \"string\")) and length == (map(.field) | unique | length); def read_ok: (.nodeId | type == \"string\" and test(\"\\\\A0*[1-9][0-9]*\\\\z\")) and (.instanceId | type == \"string\" and length > 0) and (.error | type == \"object\" and .code == \"\") and (.title | type == \"string\") and (.body | type == \"string\") and (.missingFields == [] or .missingFields == [\"body\"]) and (.fieldValues | entries_ok and all(.[]; .field | custom)); def normalized: if test(\"\\\\A[\\\\s\\uFEFF]*\\\\z\") then \"\" else . end; def refuse($why): {verdict:\"refused\",refusal:$why}; def check: if read_ok | not then refuse(\"The page could not be read, so no edit can be saved.\") elif .nodeStatus != \"published\" and .nodeStatus != \"draft\" then refuse(\"The page's status was not read as published or draft, so no edit can be saved.\") else ((reduce .fieldValues[] as $r ({}; .[$r.field] = $r.value)) + {title,body}) as $old | if (.proposedFields | entries_ok and all(.[]; .field as $f | ($f == \"title\" or $f == \"body\" or ($f | custom)) and ($old | has($f)))) | not then refuse(\"The proposed change names a field twice or a field that cannot be changed, so nothing was saved.\") elif .missingFields != [] and any(.proposedFields[]; .field == \"body\") then refuse(\"The page could not be read, so no edit can be saved.\") else .proposedFields |= map(select((.value | normalized) != ($old[.field] | normalized))) | (.proposedFields | map(.field)) as $changed | if any(.proposedFields[]; (.value | normalized) == \"\") then refuse(\"A field cannot be emptied by this agent, so nothing was saved.\") elif $changed != [] and .nodeStatus == \"published\" and (.nodeLanguage | type == \"string\" and test(\"\\\\A[a-zA-Z0-9_-]+\\\\z\") | not) then refuse(\"The page's language was not read, so no edit can be saved.\") elif $changed == [] and (.nodeStatus != \"draft\" or .publish != true) then {verdict:\"no_change\",refusal:\"\",changes:[]}\nelif $changed == [] and .missingFields != [] then refuse(\"The page could not be read, so no edit can be saved.\")\nelse (.proposedFields | map({field,before:$old[.field],after:.value})) as $changes\n| (reduce $changes[] as $c ({}; .[$c.field] = $c.after) | tojson) as $fields\n| (reduce $changes[] as $c ({}; .[$c.field] = $c.before) | tojson) as $expected\n| (if $changes == [] then \"publish\" elif .nodeStatus == \"published\" then \"draft\" else \"update\" end) as $step\n| ({instanceId,nodeId,agent_run_id:(.cinatra_run_id // \"\")}\n   + (if $step == \"publish\" then {} elif $step == \"update\" then {fieldsJson:$fields}\n      else {language:.nodeLanguage,fieldsJson:$fields,expectedFieldsJson:$expected} end)) as $inputs\n| if ($inputs | tojson | utf8bytelength) > 65536 then refuse(\"The change is too long to be released, so nothing was saved.\")\n  else {verdict:\"write\",refusal:\"\",writeStep:$step,publishAfter:(if $step == \"update\" and .publish == true then \"yes\" else \"no\" end),\n        fieldsJson:$fields,expectedFieldsJson:$expected,changes:$changes} end end end end;\ndef proposal: (if .nodeId | type == \"string\" then .nodeId |= sub(\"^0+\";\"\") else . end)\n| {instanceId,nodeId,language:.nodeLanguage,writeStep:\"\",publishAfter:\"no\",fieldsJson:\"\",expectedFieldsJson:\"\",changes:[]} + check; proposal | .nodeId",
-        "language": "def custom: test(\"\\\\Afield_[a-z0-9_]+\\\\z\"); def entries_ok: type == \"array\" and all(.[]; type == \"object\" and keys == [\"field\",\"value\"] and (.field | type == \"string\" and length > 0) and (.value | type == \"string\")) and length == (map(.field) | unique | length); def read_ok: (.nodeId | type == \"string\" and test(\"\\\\A0*[1-9][0-9]*\\\\z\")) and (.instanceId | type == \"string\" and length > 0) and (.error | type == \"object\" and .code == \"\") and (.title | type == \"string\") and (.body | type == \"string\") and (.missingFields == [] or .missingFields == [\"body\"]) and (.fieldValues | entries_ok and all(.[]; .field | custom)); def normalized: if test(\"\\\\A[\\\\s\\uFEFF]*\\\\z\") then \"\" else . end; def refuse($why): {verdict:\"refused\",refusal:$why}; def check: if read_ok | not then refuse(\"The page could not be read, so no edit can be saved.\") elif .nodeStatus != \"published\" and .nodeStatus != \"draft\" then refuse(\"The page's status was not read as published or draft, so no edit can be saved.\") else ((reduce .fieldValues[] as $r ({}; .[$r.field] = $r.value)) + {title,body}) as $old | if (.proposedFields | entries_ok and all(.[]; .field as $f | ($f == \"title\" or $f == \"body\" or ($f | custom)) and ($old | has($f)))) | not then refuse(\"The proposed change names a field twice or a field that cannot be changed, so nothing was saved.\") elif .missingFields != [] and any(.proposedFields[]; .field == \"body\") then refuse(\"The page could not be read, so no edit can be saved.\") else .proposedFields |= map(select((.value | normalized) != ($old[.field] | normalized))) | (.proposedFields | map(.field)) as $changed | if any(.proposedFields[]; (.value | normalized) == \"\") then refuse(\"A field cannot be emptied by this agent, so nothing was saved.\") elif $changed != [] and .nodeStatus == \"published\" and (.nodeLanguage | type == \"string\" and test(\"\\\\A[a-zA-Z0-9_-]+\\\\z\") | not) then refuse(\"The page's language was not read, so no edit can be saved.\") elif $changed == [] and (.nodeStatus != \"draft\" or .publish != true) then {verdict:\"no_change\",refusal:\"\",changes:[]}\nelif $changed == [] and .missingFields != [] then refuse(\"The page could not be read, so no edit can be saved.\")\nelse (.proposedFields | map({field,before:$old[.field],after:.value})) as $changes\n| (reduce $changes[] as $c ({}; .[$c.field] = $c.after) | tojson) as $fields\n| (reduce $changes[] as $c ({}; .[$c.field] = $c.before) | tojson) as $expected\n| (if $changes == [] then \"publish\" elif .nodeStatus == \"published\" then \"draft\" else \"update\" end) as $step\n| ({instanceId,nodeId,agent_run_id:(.cinatra_run_id // \"\")}\n   + (if $step == \"publish\" then {} elif $step == \"update\" then {fieldsJson:$fields}\n      else {language:.nodeLanguage,fieldsJson:$fields,expectedFieldsJson:$expected} end)) as $inputs\n| if ($inputs | tojson | utf8bytelength) > 65536 then refuse(\"The change is too long to be released, so nothing was saved.\")\n  else {verdict:\"write\",refusal:\"\",writeStep:$step,publishAfter:(if $step == \"update\" and .publish == true then \"yes\" else \"no\" end),\n        fieldsJson:$fields,expectedFieldsJson:$expected,changes:$changes} end end end end;\ndef proposal: (if .nodeId | type == \"string\" then .nodeId |= sub(\"^0+\";\"\") else . end)\n| {instanceId,nodeId,language:.nodeLanguage,writeStep:\"\",publishAfter:\"no\",fieldsJson:\"\",expectedFieldsJson:\"\",changes:[]} + check; proposal | .language",
-        "fieldsJson": "def custom: test(\"\\\\Afield_[a-z0-9_]+\\\\z\"); def entries_ok: type == \"array\" and all(.[]; type == \"object\" and keys == [\"field\",\"value\"] and (.field | type == \"string\" and length > 0) and (.value | type == \"string\")) and length == (map(.field) | unique | length); def read_ok: (.nodeId | type == \"string\" and test(\"\\\\A0*[1-9][0-9]*\\\\z\")) and (.instanceId | type == \"string\" and length > 0) and (.error | type == \"object\" and .code == \"\") and (.title | type == \"string\") and (.body | type == \"string\") and (.missingFields == [] or .missingFields == [\"body\"]) and (.fieldValues | entries_ok and all(.[]; .field | custom)); def normalized: if test(\"\\\\A[\\\\s\\uFEFF]*\\\\z\") then \"\" else . end; def refuse($why): {verdict:\"refused\",refusal:$why}; def check: if read_ok | not then refuse(\"The page could not be read, so no edit can be saved.\") elif .nodeStatus != \"published\" and .nodeStatus != \"draft\" then refuse(\"The page's status was not read as published or draft, so no edit can be saved.\") else ((reduce .fieldValues[] as $r ({}; .[$r.field] = $r.value)) + {title,body}) as $old | if (.proposedFields | entries_ok and all(.[]; .field as $f | ($f == \"title\" or $f == \"body\" or ($f | custom)) and ($old | has($f)))) | not then refuse(\"The proposed change names a field twice or a field that cannot be changed, so nothing was saved.\") elif .missingFields != [] and any(.proposedFields[]; .field == \"body\") then refuse(\"The page could not be read, so no edit can be saved.\") else .proposedFields |= map(select((.value | normalized) != ($old[.field] | normalized))) | (.proposedFields | map(.field)) as $changed | if any(.proposedFields[]; (.value | normalized) == \"\") then refuse(\"A field cannot be emptied by this agent, so nothing was saved.\") elif $changed != [] and .nodeStatus == \"published\" and (.nodeLanguage | type == \"string\" and test(\"\\\\A[a-zA-Z0-9_-]+\\\\z\") | not) then refuse(\"The page's language was not read, so no edit can be saved.\") elif $changed == [] and (.nodeStatus != \"draft\" or .publish != true) then {verdict:\"no_change\",refusal:\"\",changes:[]}\nelif $changed == [] and .missingFields != [] then refuse(\"The page could not be read, so no edit can be saved.\")\nelse (.proposedFields | map({field,before:$old[.field],after:.value})) as $changes\n| (reduce $changes[] as $c ({}; .[$c.field] = $c.after) | tojson) as $fields\n| (reduce $changes[] as $c ({}; .[$c.field] = $c.before) | tojson) as $expected\n| (if $changes == [] then \"publish\" elif .nodeStatus == \"published\" then \"draft\" else \"update\" end) as $step\n| ({instanceId,nodeId,agent_run_id:(.cinatra_run_id // \"\")}\n   + (if $step == \"publish\" then {} elif $step == \"update\" then {fieldsJson:$fields}\n      else {language:.nodeLanguage,fieldsJson:$fields,expectedFieldsJson:$expected} end)) as $inputs\n| if ($inputs | tojson | utf8bytelength) > 65536 then refuse(\"The change is too long to be released, so nothing was saved.\")\n  else {verdict:\"write\",refusal:\"\",writeStep:$step,publishAfter:(if $step == \"update\" and .publish == true then \"yes\" else \"no\" end),\n        fieldsJson:$fields,expectedFieldsJson:$expected,changes:$changes} end end end end;\ndef proposal: (if .nodeId | type == \"string\" then .nodeId |= sub(\"^0+\";\"\") else . end)\n| {instanceId,nodeId,language:.nodeLanguage,writeStep:\"\",publishAfter:\"no\",fieldsJson:\"\",expectedFieldsJson:\"\",changes:[]} + check; proposal | .fieldsJson",
-        "expectedFieldsJson": "def custom: test(\"\\\\Afield_[a-z0-9_]+\\\\z\"); def entries_ok: type == \"array\" and all(.[]; type == \"object\" and keys == [\"field\",\"value\"] and (.field | type == \"string\" and length > 0) and (.value | type == \"string\")) and length == (map(.field) | unique | length); def read_ok: (.nodeId | type == \"string\" and test(\"\\\\A0*[1-9][0-9]*\\\\z\")) and (.instanceId | type == \"string\" and length > 0) and (.error | type == \"object\" and .code == \"\") and (.title | type == \"string\") and (.body | type == \"string\") and (.missingFields == [] or .missingFields == [\"body\"]) and (.fieldValues | entries_ok and all(.[]; .field | custom)); def normalized: if test(\"\\\\A[\\\\s\\uFEFF]*\\\\z\") then \"\" else . end; def refuse($why): {verdict:\"refused\",refusal:$why}; def check: if read_ok | not then refuse(\"The page could not be read, so no edit can be saved.\") elif .nodeStatus != \"published\" and .nodeStatus != \"draft\" then refuse(\"The page's status was not read as published or draft, so no edit can be saved.\") else ((reduce .fieldValues[] as $r ({}; .[$r.field] = $r.value)) + {title,body}) as $old | if (.proposedFields | entries_ok and all(.[]; .field as $f | ($f == \"title\" or $f == \"body\" or ($f | custom)) and ($old | has($f)))) | not then refuse(\"The proposed change names a field twice or a field that cannot be changed, so nothing was saved.\") elif .missingFields != [] and any(.proposedFields[]; .field == \"body\") then refuse(\"The page could not be read, so no edit can be saved.\") else .proposedFields |= map(select((.value | normalized) != ($old[.field] | normalized))) | (.proposedFields | map(.field)) as $changed | if any(.proposedFields[]; (.value | normalized) == \"\") then refuse(\"A field cannot be emptied by this agent, so nothing was saved.\") elif $changed != [] and .nodeStatus == \"published\" and (.nodeLanguage | type == \"string\" and test(\"\\\\A[a-zA-Z0-9_-]+\\\\z\") | not) then refuse(\"The page's language was not read, so no edit can be saved.\") elif $changed == [] and (.nodeStatus != \"draft\" or .publish != true) then {verdict:\"no_change\",refusal:\"\",changes:[]}\nelif $changed == [] and .missingFields != [] then refuse(\"The page could not be read, so no edit can be saved.\")\nelse (.proposedFields | map({field,before:$old[.field],after:.value})) as $changes\n| (reduce $changes[] as $c ({}; .[$c.field] = $c.after) | tojson) as $fields\n| (reduce $changes[] as $c ({}; .[$c.field] = $c.before) | tojson) as $expected\n| (if $changes == [] then \"publish\" elif .nodeStatus == \"published\" then \"draft\" else \"update\" end) as $step\n| ({instanceId,nodeId,agent_run_id:(.cinatra_run_id // \"\")}\n   + (if $step == \"publish\" then {} elif $step == \"update\" then {fieldsJson:$fields}\n      else {language:.nodeLanguage,fieldsJson:$fields,expectedFieldsJson:$expected} end)) as $inputs\n| if ($inputs | tojson | utf8bytelength) > 65536 then refuse(\"The change is too long to be released, so nothing was saved.\")\n  else {verdict:\"write\",refusal:\"\",writeStep:$step,publishAfter:(if $step == \"update\" and .publish == true then \"yes\" else \"no\" end),\n        fieldsJson:$fields,expectedFieldsJson:$expected,changes:$changes} end end end end;\ndef proposal: (if .nodeId | type == \"string\" then .nodeId |= sub(\"^0+\";\"\") else . end)\n| {instanceId,nodeId,language:.nodeLanguage,writeStep:\"\",publishAfter:\"no\",fieldsJson:\"\",expectedFieldsJson:\"\",changes:[]} + check; proposal | .expectedFieldsJson",
-        "pages": "def custom: test(\"\\\\Afield_[a-z0-9_]+\\\\z\"); def entries_ok: type == \"array\" and all(.[]; type == \"object\" and keys == [\"field\",\"value\"] and (.field | type == \"string\" and length > 0) and (.value | type == \"string\")) and length == (map(.field) | unique | length); def read_ok: (.nodeId | type == \"string\" and test(\"\\\\A0*[1-9][0-9]*\\\\z\")) and (.instanceId | type == \"string\" and length > 0) and (.error | type == \"object\" and .code == \"\") and (.title | type == \"string\") and (.body | type == \"string\") and (.missingFields == [] or .missingFields == [\"body\"]) and (.fieldValues | entries_ok and all(.[]; .field | custom)); def normalized: if test(\"\\\\A[\\\\s\\uFEFF]*\\\\z\") then \"\" else . end; def refuse($why): {verdict:\"refused\",refusal:$why}; def check: if read_ok | not then refuse(\"The page could not be read, so no edit can be saved.\") elif .nodeStatus != \"published\" and .nodeStatus != \"draft\" then refuse(\"The page's status was not read as published or draft, so no edit can be saved.\") else ((reduce .fieldValues[] as $r ({}; .[$r.field] = $r.value)) + {title,body}) as $old | if (.proposedFields | entries_ok and all(.[]; .field as $f | ($f == \"title\" or $f == \"body\" or ($f | custom)) and ($old | has($f)))) | not then refuse(\"The proposed change names a field twice or a field that cannot be changed, so nothing was saved.\") elif .missingFields != [] and any(.proposedFields[]; .field == \"body\") then refuse(\"The page could not be read, so no edit can be saved.\") else .proposedFields |= map(select((.value | normalized) != ($old[.field] | normalized))) | (.proposedFields | map(.field)) as $changed | if any(.proposedFields[]; (.value | normalized) == \"\") then refuse(\"A field cannot be emptied by this agent, so nothing was saved.\") elif $changed != [] and .nodeStatus == \"published\" and (.nodeLanguage | type == \"string\" and test(\"\\\\A[a-zA-Z0-9_-]+\\\\z\") | not) then refuse(\"The page's language was not read, so no edit can be saved.\") elif $changed == [] and (.nodeStatus != \"draft\" or .publish != true) then {verdict:\"no_change\",refusal:\"\",changes:[]}\nelif $changed == [] and .missingFields != [] then refuse(\"The page could not be read, so no edit can be saved.\")\nelse (.proposedFields | map({field,before:$old[.field],after:.value})) as $changes\n| (reduce $changes[] as $c ({}; .[$c.field] = $c.after) | tojson) as $fields\n| (reduce $changes[] as $c ({}; .[$c.field] = $c.before) | tojson) as $expected\n| (if $changes == [] then \"publish\" elif .nodeStatus == \"published\" then \"draft\" else \"update\" end) as $step\n| ({instanceId,nodeId,agent_run_id:(.cinatra_run_id // \"\")}\n   + (if $step == \"publish\" then {} elif $step == \"update\" then {fieldsJson:$fields}\n      else {language:.nodeLanguage,fieldsJson:$fields,expectedFieldsJson:$expected} end)) as $inputs\n| if ($inputs | tojson | utf8bytelength) > 65536 then refuse(\"The change is too long to be released, so nothing was saved.\")\n  else {verdict:\"write\",refusal:\"\",writeStep:$step,publishAfter:(if $step == \"update\" and .publish == true then \"yes\" else \"no\" end),\n        fieldsJson:$fields,expectedFieldsJson:$expected,changes:$changes} end end end end;\ndef proposal: (if .nodeId | type == \"string\" then .nodeId |= sub(\"^0+\";\"\") else . end)\n| {instanceId,nodeId,language:.nodeLanguage,writeStep:\"\",publishAfter:\"no\",fieldsJson:\"\",expectedFieldsJson:\"\",changes:[]} + check; def entity:\n  ({amp:\"&\",lt:\"<\",gt:\">\",quot:\"\\\"\",apos:\"'\",nbsp:\" \"} [.] //\n    (ascii_downcase | (if startswith(\"#x\") then [16,.[2:]] else [10,.[1:]] end) as [$base,$digits]\n    | reduce ($digits | explode[]) as $d (0; . * $base + (if $d >= 97 then $d-87 else $d-48 end))\n    | if . > 1114111 or (. >= 55296 and . <= 57343) then \"�\" else [.] | implode end));\ndef tag: \"<!--(?m:.*?)-->|</?[a-zA-Z!](?:[^<>\\\"']|\\\"[^\\\"]*\\\"|'[^']*')*>\";\ndef words:\n  gsub(\"(?<markup>\" + tag + \")\"; if .markup | test(\"^<!--|^</?(a|b|big|code|del|em|i|ins|mark|s|small|span|strong|sub|sup|u)(?=[[:space:]/>])\";\"i\") then \"\" else \" \" end)\n  | gsub(\"&(?<name>amp|lt|gt|quot|apos|nbsp|#[0-9]+|#[xX][0-9a-fA-F]+);\"; .name | entity)\n  | gsub(\"[[:space:] ]+\"; \" \") | ltrimstr(\" \") | rtrimstr(\" \");\ndef block($raw;$name):\n  {raw:$raw,kind:(if $name == \"li\" then \"list-item\" elif $name == \"p\" then \"paragraph\" else \"heading\" end),\n   level:(if $name|startswith(\"h\") then $name[1:]|tonumber else null end)};\ndef blocks:\n  def flush:\n    if .name or (.pending|words) != \"\" then\n      .list += [block(.pending; .name // \"p\")] | .pending = \"\" | .name = null\n    else . end;\n  reduce scan(tag + \"|[^<]+|<\") as $token ({list:[],pending:\"\"};\n    ([$token | capture(\"^<(?<close>/?)(?<name>h[1-6]|p|li)(?=[[:space:]/>])\";\"i\")][0]) as $t\n    | if $t.close == \"\" then flush | .name = ($t.name|ascii_downcase) | .pending += $token\n      elif $t and ($t.name|ascii_downcase) == .name then .pending += $token | flush\n      else .pending += $token end)\n  | flush\n  | if .pending == \"\" then .list elif .list == [] then [block(.pending;\"p\")]\n    else .list[-1].raw += .pending | .list end;\ndef anchors($a;$b):\n  ($a|length) as $m | ($b|length) as $n\n  | if $m > 200 or $n > 200 or $m*$n == 0 then []\n    else\n      (reduce range($m) as $i ([[range($n+1)|0]];\n        .[-1] as $prev | . + [reduce range($n) as $j ([0];\n          . + [if $a[$i].raw == $b[$j].raw then $prev[$j]+1\n               else ([$prev[$j+1],.[-1]]|max) end])])) as $dp\n      | {i:$m,j:$n,pairs:[]}\n      | until(.i == 0 or .j == 0;\n          if $a[.i-1].raw == $b[.j-1].raw then .i -= 1 | .j -= 1 | .pairs += [[.i,.j]]\n          elif $dp[.i-1][.j] >= $dp[.i][.j-1] then .i -= 1 else .j -= 1 end)\n      | .pairs | reverse end;\ndef merge($old;$new):\n  ($old|length) as $m | ($new|length) as $n\n  | (0 | until(. >= $m or . >= $n or $old[.] != $new[.]; .+1)) as $start\n  | (0 | until(. >= $m-$start or . >= $n-$start or $old[$m - . - 1] != $new[$n - . - 1]; .+1)) as $tail\n  | $old[$start:$m-$tail] as $a | $new[$start:$n-$tail] as $b\n  | foreach (anchors($a;$b) + [[($a|length),($b|length)]])[] as [$i,$j]\n      ({x:0,y:0,pos:$start};\n       .count = ([$i-.x,$j-.y]|max)\n       | .pairs = [range(.count) as $k | {position:(.pos+$k),\n           old:(if .x+$k < $i then $a[.x+$k] else null end),\n           new:(if .y+$k < $j then $b[.y+$k] else null end)}]\n       | .pos += .count+1 | .x = $i+1 | .y = $j+1;\n       .pairs[]);\ndef excerpts:\n  [.changes[] | .field as $region\n   | (if .field != \"title\" then merge((.before|blocks);(.after|blocks))\n      else \"h1\" as $name\n      | {position:0,old:block(.before;$name),new:block(.after;$name)} end)\n   | select(.old.raw != .new.raw)\n   | (.new // .old) as $shape\n   | {region:$region,position,kind:$shape.kind,level:$shape.level,\n      published:((.old.raw // \"\")|words),proposed:((.new.raw // \"\")|words)}]\n  | if length <= 200 then . else\n      .[199:] as $rest | .[:199] + [.[199] + {kind:\"paragraph\",level:null,\n        published:([$rest[].published|select(.!=\"\")]|join(\" \")),\n        proposed:([$rest[].proposed|select(.!=\"\")]|join(\" \"))}] end;\ndef shown($node):\n  if .writeStep == \"publish\" then\n    .changes = ([{field:\"title\",value:$node.title},{field:\"body\",value:$node.body}] + $node.fieldValues | map({field,before:\"\",after:.value}))\n    | excerpts | map(select(.proposed != \"\"))\n  else excerpts end;\ndef pages($node):\n  if .verdict != \"write\" then [] else\n     .nodeId as $id | ($node.title | if test(\"\\\\A\\\\s*\\\\z\") then $id else . end) as $title\n    | ($node.address | if type == \"string\" and . != \"\" then . else null end) as $address\n    | (if $address then $address + \"/edit\" else null end) as $cms\n    | ([\"title\",\"body\"] + ($node.fieldValues | map(.field))) as $order\n    | .changes |= sort_by(.field as $f | $order | index($f))\n    | [{title:(first(.changes[] | select(.field == \"title\") | .after) // $title),content:({cinatraCmsPage:1,system:\"drupal\",page:{title:$title,address:$address,cmsAddress:$cms},excerpts:shown($node),cinatraCall:{instanceId,nodeId,language:(.language // \"\"),fieldsJson,expectedFieldsJson}}|tojson)}] end;\n. as $node | proposal | pages($node)",
-        "changes": "def custom: test(\"\\\\Afield_[a-z0-9_]+\\\\z\"); def entries_ok: type == \"array\" and all(.[]; type == \"object\" and keys == [\"field\",\"value\"] and (.field | type == \"string\" and length > 0) and (.value | type == \"string\")) and length == (map(.field) | unique | length); def read_ok: (.nodeId | type == \"string\" and test(\"\\\\A0*[1-9][0-9]*\\\\z\")) and (.instanceId | type == \"string\" and length > 0) and (.error | type == \"object\" and .code == \"\") and (.title | type == \"string\") and (.body | type == \"string\") and (.missingFields == [] or .missingFields == [\"body\"]) and (.fieldValues | entries_ok and all(.[]; .field | custom)); def normalized: if test(\"\\\\A[\\\\s\\uFEFF]*\\\\z\") then \"\" else . end; def refuse($why): {verdict:\"refused\",refusal:$why}; def check: if read_ok | not then refuse(\"The page could not be read, so no edit can be saved.\") elif .nodeStatus != \"published\" and .nodeStatus != \"draft\" then refuse(\"The page's status was not read as published or draft, so no edit can be saved.\") else ((reduce .fieldValues[] as $r ({}; .[$r.field] = $r.value)) + {title,body}) as $old | if (.proposedFields | entries_ok and all(.[]; .field as $f | ($f == \"title\" or $f == \"body\" or ($f | custom)) and ($old | has($f)))) | not then refuse(\"The proposed change names a field twice or a field that cannot be changed, so nothing was saved.\") elif .missingFields != [] and any(.proposedFields[]; .field == \"body\") then refuse(\"The page could not be read, so no edit can be saved.\") else .proposedFields |= map(select((.value | normalized) != ($old[.field] | normalized))) | (.proposedFields | map(.field)) as $changed | if any(.proposedFields[]; (.value | normalized) == \"\") then refuse(\"A field cannot be emptied by this agent, so nothing was saved.\") elif $changed != [] and .nodeStatus == \"published\" and (.nodeLanguage | type == \"string\" and test(\"\\\\A[a-zA-Z0-9_-]+\\\\z\") | not) then refuse(\"The page's language was not read, so no edit can be saved.\") elif $changed == [] and (.nodeStatus != \"draft\" or .publish != true) then {verdict:\"no_change\",refusal:\"\",changes:[]}\nelif $changed == [] and .missingFields != [] then refuse(\"The page could not be read, so no edit can be saved.\")\nelse (.proposedFields | map({field,before:$old[.field],after:.value})) as $changes\n| (reduce $changes[] as $c ({}; .[$c.field] = $c.after) | tojson) as $fields\n| (reduce $changes[] as $c ({}; .[$c.field] = $c.before) | tojson) as $expected\n| (if $changes == [] then \"publish\" elif .nodeStatus == \"published\" then \"draft\" else \"update\" end) as $step\n| ({instanceId,nodeId,agent_run_id:(.cinatra_run_id // \"\")}\n   + (if $step == \"publish\" then {} elif $step == \"update\" then {fieldsJson:$fields}\n      else {language:.nodeLanguage,fieldsJson:$fields,expectedFieldsJson:$expected} end)) as $inputs\n| if ($inputs | tojson | utf8bytelength) > 65536 then refuse(\"The change is too long to be released, so nothing was saved.\")\n  else {verdict:\"write\",refusal:\"\",writeStep:$step,publishAfter:(if $step == \"update\" and .publish == true then \"yes\" else \"no\" end),\n        fieldsJson:$fields,expectedFieldsJson:$expected,changes:$changes} end end end end;\ndef proposal: (if .nodeId | type == \"string\" then .nodeId |= sub(\"^0+\";\"\") else . end)\n| {instanceId,nodeId,language:.nodeLanguage,writeStep:\"\",publishAfter:\"no\",fieldsJson:\"\",expectedFieldsJson:\"\",changes:[]} + check; proposal | .changes"
+        "verdict": "def custom: test(\"\\\\Afield_[a-z0-9_]+\\\\z\"); def entries_ok: type == \"array\" and all(.[]; type == \"object\" and keys == [\"field\",\"value\"] and (.field | type == \"string\" and length > 0) and (.value | type == \"string\")) and length == (map(.field) | unique | length); def read_ok: (.nodeId | type == \"string\" and test(\"\\\\A0*[1-9][0-9]*\\\\z\")) and (.instanceId | type == \"string\" and length > 0) and (.error | type == \"object\" and .code == \"\") and (.title | type == \"string\") and (.body | type == \"string\") and (.missingFields == [] or .missingFields == [\"body\"]) and (.fieldValues | entries_ok and all(.[]; .field | custom)); def normalized: if test(\"\\\\A[\\\\s\\uFEFF]*\\\\z\") then \"\" else . end; def refuse($why): {verdict:\"refused\",refusal:$why}; def check: if read_ok | not then refuse(\"The page could not be read, so no edit can be saved.\") elif .nodeStatus != \"published\" and .nodeStatus != \"draft\" then refuse(\"The page's status was not read as published or draft, so no edit can be saved.\") else ((reduce .fieldValues[] as $r ({}; .[$r.field] = $r.value)) + {title,body}) as $old | if (.proposedFields | entries_ok and all(.[]; .field as $f | ($f == \"title\" or $f == \"body\" or ($f | custom)) and ($old | has($f)))) | not then refuse(\"The proposed change names a field twice or a field that cannot be changed, so nothing was saved.\") elif .missingFields != [] and any(.proposedFields[]; .field == \"body\") then refuse(\"The page could not be read, so no edit can be saved.\") else .proposedFields |= map(select((.value | normalized) != ($old[.field] | normalized))) | (.proposedFields | map(.field)) as $changed | if any(.proposedFields[]; (.value | normalized) == \"\") then refuse(\"A field cannot be emptied by this agent, so nothing was saved.\") elif $changed != [] and .nodeStatus == \"published\" and (.nodeLanguage | type == \"string\" and test(\"\\\\A[a-zA-Z0-9_-]+\\\\z\") | not) then refuse(\"The page's language was not read, so no edit can be saved.\")\nelif $changed != [] and .nodeStatus == \"published\" and (. as $page | .binding | type == \"object\" and .published == true and .instanceId == $page.instanceId and (.nid | tostring) == $page.nodeId and .language == $page.nodeLanguage and all($changed[]; . as $f | ($page.pageFields | type == \"object\" and has($f)) and ($page.pageFields[$f] | if type == \"number\" or type == \"boolean\" then tostring else . end) == $old[$f]) | not) then refuse(\"The page could not be read, so no edit can be saved.\")\nelif $changed == [] and (.nodeStatus != \"draft\" or .publish != true) then {verdict:\"no_change\",refusal:\"\",changes:[]}\nelif $changed == [] and .missingFields != [] then refuse(\"The page could not be read, so no edit can be saved.\")\nelse (.proposedFields | map({field,before:$old[.field],after:.value})) as $changes\n| (reduce $changes[] as $c ({}; .[$c.field] = $c.after) | tojson) as $fields\n| (if $changes == [] then \"publish\" elif .nodeStatus == \"published\" then \"public\" else \"update\" end) as $step\n| (if $step == \"public\" then (.binding | tojson) else \"\" end) as $binding\n| ({instanceId,nodeId,agent_run_id:(.cinatra_run_id // \"\")}\n   + (if $step == \"publish\" then {} elif $step == \"update\" then {fieldsJson:$fields}\n      else {fieldsJson:$fields,expectedBindingJson:$binding} end)) as $inputs\n| if ($inputs | tojson | utf8bytelength) > 65536 then refuse(\"The change is too long to be released, so nothing was saved.\")\n  else {verdict:\"write\",refusal:\"\",writeStep:$step,publishAfter:(if $step == \"update\" and .publish == true then \"yes\" else \"no\" end),\n        fieldsJson:$fields,expectedBindingJson:$binding,changes:$changes} end end end end;\ndef proposal: (if .nodeId | type == \"string\" then .nodeId |= sub(\"^0+\";\"\") else . end)\n| {instanceId,nodeId,writeStep:\"\",publishAfter:\"no\",fieldsJson:\"\",expectedBindingJson:\"\",changes:[]} + check; proposal | .verdict",
+        "refusal": "def custom: test(\"\\\\Afield_[a-z0-9_]+\\\\z\"); def entries_ok: type == \"array\" and all(.[]; type == \"object\" and keys == [\"field\",\"value\"] and (.field | type == \"string\" and length > 0) and (.value | type == \"string\")) and length == (map(.field) | unique | length); def read_ok: (.nodeId | type == \"string\" and test(\"\\\\A0*[1-9][0-9]*\\\\z\")) and (.instanceId | type == \"string\" and length > 0) and (.error | type == \"object\" and .code == \"\") and (.title | type == \"string\") and (.body | type == \"string\") and (.missingFields == [] or .missingFields == [\"body\"]) and (.fieldValues | entries_ok and all(.[]; .field | custom)); def normalized: if test(\"\\\\A[\\\\s\\uFEFF]*\\\\z\") then \"\" else . end; def refuse($why): {verdict:\"refused\",refusal:$why}; def check: if read_ok | not then refuse(\"The page could not be read, so no edit can be saved.\") elif .nodeStatus != \"published\" and .nodeStatus != \"draft\" then refuse(\"The page's status was not read as published or draft, so no edit can be saved.\") else ((reduce .fieldValues[] as $r ({}; .[$r.field] = $r.value)) + {title,body}) as $old | if (.proposedFields | entries_ok and all(.[]; .field as $f | ($f == \"title\" or $f == \"body\" or ($f | custom)) and ($old | has($f)))) | not then refuse(\"The proposed change names a field twice or a field that cannot be changed, so nothing was saved.\") elif .missingFields != [] and any(.proposedFields[]; .field == \"body\") then refuse(\"The page could not be read, so no edit can be saved.\") else .proposedFields |= map(select((.value | normalized) != ($old[.field] | normalized))) | (.proposedFields | map(.field)) as $changed | if any(.proposedFields[]; (.value | normalized) == \"\") then refuse(\"A field cannot be emptied by this agent, so nothing was saved.\") elif $changed != [] and .nodeStatus == \"published\" and (.nodeLanguage | type == \"string\" and test(\"\\\\A[a-zA-Z0-9_-]+\\\\z\") | not) then refuse(\"The page's language was not read, so no edit can be saved.\")\nelif $changed != [] and .nodeStatus == \"published\" and (. as $page | .binding | type == \"object\" and .published == true and .instanceId == $page.instanceId and (.nid | tostring) == $page.nodeId and .language == $page.nodeLanguage and all($changed[]; . as $f | ($page.pageFields | type == \"object\" and has($f)) and ($page.pageFields[$f] | if type == \"number\" or type == \"boolean\" then tostring else . end) == $old[$f]) | not) then refuse(\"The page could not be read, so no edit can be saved.\")\nelif $changed == [] and (.nodeStatus != \"draft\" or .publish != true) then {verdict:\"no_change\",refusal:\"\",changes:[]}\nelif $changed == [] and .missingFields != [] then refuse(\"The page could not be read, so no edit can be saved.\")\nelse (.proposedFields | map({field,before:$old[.field],after:.value})) as $changes\n| (reduce $changes[] as $c ({}; .[$c.field] = $c.after) | tojson) as $fields\n| (if $changes == [] then \"publish\" elif .nodeStatus == \"published\" then \"public\" else \"update\" end) as $step\n| (if $step == \"public\" then (.binding | tojson) else \"\" end) as $binding\n| ({instanceId,nodeId,agent_run_id:(.cinatra_run_id // \"\")}\n   + (if $step == \"publish\" then {} elif $step == \"update\" then {fieldsJson:$fields}\n      else {fieldsJson:$fields,expectedBindingJson:$binding} end)) as $inputs\n| if ($inputs | tojson | utf8bytelength) > 65536 then refuse(\"The change is too long to be released, so nothing was saved.\")\n  else {verdict:\"write\",refusal:\"\",writeStep:$step,publishAfter:(if $step == \"update\" and .publish == true then \"yes\" else \"no\" end),\n        fieldsJson:$fields,expectedBindingJson:$binding,changes:$changes} end end end end;\ndef proposal: (if .nodeId | type == \"string\" then .nodeId |= sub(\"^0+\";\"\") else . end)\n| {instanceId,nodeId,writeStep:\"\",publishAfter:\"no\",fieldsJson:\"\",expectedBindingJson:\"\",changes:[]} + check; proposal | .refusal",
+        "writeStep": "def custom: test(\"\\\\Afield_[a-z0-9_]+\\\\z\"); def entries_ok: type == \"array\" and all(.[]; type == \"object\" and keys == [\"field\",\"value\"] and (.field | type == \"string\" and length > 0) and (.value | type == \"string\")) and length == (map(.field) | unique | length); def read_ok: (.nodeId | type == \"string\" and test(\"\\\\A0*[1-9][0-9]*\\\\z\")) and (.instanceId | type == \"string\" and length > 0) and (.error | type == \"object\" and .code == \"\") and (.title | type == \"string\") and (.body | type == \"string\") and (.missingFields == [] or .missingFields == [\"body\"]) and (.fieldValues | entries_ok and all(.[]; .field | custom)); def normalized: if test(\"\\\\A[\\\\s\\uFEFF]*\\\\z\") then \"\" else . end; def refuse($why): {verdict:\"refused\",refusal:$why}; def check: if read_ok | not then refuse(\"The page could not be read, so no edit can be saved.\") elif .nodeStatus != \"published\" and .nodeStatus != \"draft\" then refuse(\"The page's status was not read as published or draft, so no edit can be saved.\") else ((reduce .fieldValues[] as $r ({}; .[$r.field] = $r.value)) + {title,body}) as $old | if (.proposedFields | entries_ok and all(.[]; .field as $f | ($f == \"title\" or $f == \"body\" or ($f | custom)) and ($old | has($f)))) | not then refuse(\"The proposed change names a field twice or a field that cannot be changed, so nothing was saved.\") elif .missingFields != [] and any(.proposedFields[]; .field == \"body\") then refuse(\"The page could not be read, so no edit can be saved.\") else .proposedFields |= map(select((.value | normalized) != ($old[.field] | normalized))) | (.proposedFields | map(.field)) as $changed | if any(.proposedFields[]; (.value | normalized) == \"\") then refuse(\"A field cannot be emptied by this agent, so nothing was saved.\") elif $changed != [] and .nodeStatus == \"published\" and (.nodeLanguage | type == \"string\" and test(\"\\\\A[a-zA-Z0-9_-]+\\\\z\") | not) then refuse(\"The page's language was not read, so no edit can be saved.\")\nelif $changed != [] and .nodeStatus == \"published\" and (. as $page | .binding | type == \"object\" and .published == true and .instanceId == $page.instanceId and (.nid | tostring) == $page.nodeId and .language == $page.nodeLanguage and all($changed[]; . as $f | ($page.pageFields | type == \"object\" and has($f)) and ($page.pageFields[$f] | if type == \"number\" or type == \"boolean\" then tostring else . end) == $old[$f]) | not) then refuse(\"The page could not be read, so no edit can be saved.\")\nelif $changed == [] and (.nodeStatus != \"draft\" or .publish != true) then {verdict:\"no_change\",refusal:\"\",changes:[]}\nelif $changed == [] and .missingFields != [] then refuse(\"The page could not be read, so no edit can be saved.\")\nelse (.proposedFields | map({field,before:$old[.field],after:.value})) as $changes\n| (reduce $changes[] as $c ({}; .[$c.field] = $c.after) | tojson) as $fields\n| (if $changes == [] then \"publish\" elif .nodeStatus == \"published\" then \"public\" else \"update\" end) as $step\n| (if $step == \"public\" then (.binding | tojson) else \"\" end) as $binding\n| ({instanceId,nodeId,agent_run_id:(.cinatra_run_id // \"\")}\n   + (if $step == \"publish\" then {} elif $step == \"update\" then {fieldsJson:$fields}\n      else {fieldsJson:$fields,expectedBindingJson:$binding} end)) as $inputs\n| if ($inputs | tojson | utf8bytelength) > 65536 then refuse(\"The change is too long to be released, so nothing was saved.\")\n  else {verdict:\"write\",refusal:\"\",writeStep:$step,publishAfter:(if $step == \"update\" and .publish == true then \"yes\" else \"no\" end),\n        fieldsJson:$fields,expectedBindingJson:$binding,changes:$changes} end end end end;\ndef proposal: (if .nodeId | type == \"string\" then .nodeId |= sub(\"^0+\";\"\") else . end)\n| {instanceId,nodeId,writeStep:\"\",publishAfter:\"no\",fieldsJson:\"\",expectedBindingJson:\"\",changes:[]} + check; proposal | .writeStep",
+        "publishAfter": "def custom: test(\"\\\\Afield_[a-z0-9_]+\\\\z\"); def entries_ok: type == \"array\" and all(.[]; type == \"object\" and keys == [\"field\",\"value\"] and (.field | type == \"string\" and length > 0) and (.value | type == \"string\")) and length == (map(.field) | unique | length); def read_ok: (.nodeId | type == \"string\" and test(\"\\\\A0*[1-9][0-9]*\\\\z\")) and (.instanceId | type == \"string\" and length > 0) and (.error | type == \"object\" and .code == \"\") and (.title | type == \"string\") and (.body | type == \"string\") and (.missingFields == [] or .missingFields == [\"body\"]) and (.fieldValues | entries_ok and all(.[]; .field | custom)); def normalized: if test(\"\\\\A[\\\\s\\uFEFF]*\\\\z\") then \"\" else . end; def refuse($why): {verdict:\"refused\",refusal:$why}; def check: if read_ok | not then refuse(\"The page could not be read, so no edit can be saved.\") elif .nodeStatus != \"published\" and .nodeStatus != \"draft\" then refuse(\"The page's status was not read as published or draft, so no edit can be saved.\") else ((reduce .fieldValues[] as $r ({}; .[$r.field] = $r.value)) + {title,body}) as $old | if (.proposedFields | entries_ok and all(.[]; .field as $f | ($f == \"title\" or $f == \"body\" or ($f | custom)) and ($old | has($f)))) | not then refuse(\"The proposed change names a field twice or a field that cannot be changed, so nothing was saved.\") elif .missingFields != [] and any(.proposedFields[]; .field == \"body\") then refuse(\"The page could not be read, so no edit can be saved.\") else .proposedFields |= map(select((.value | normalized) != ($old[.field] | normalized))) | (.proposedFields | map(.field)) as $changed | if any(.proposedFields[]; (.value | normalized) == \"\") then refuse(\"A field cannot be emptied by this agent, so nothing was saved.\") elif $changed != [] and .nodeStatus == \"published\" and (.nodeLanguage | type == \"string\" and test(\"\\\\A[a-zA-Z0-9_-]+\\\\z\") | not) then refuse(\"The page's language was not read, so no edit can be saved.\")\nelif $changed != [] and .nodeStatus == \"published\" and (. as $page | .binding | type == \"object\" and .published == true and .instanceId == $page.instanceId and (.nid | tostring) == $page.nodeId and .language == $page.nodeLanguage and all($changed[]; . as $f | ($page.pageFields | type == \"object\" and has($f)) and ($page.pageFields[$f] | if type == \"number\" or type == \"boolean\" then tostring else . end) == $old[$f]) | not) then refuse(\"The page could not be read, so no edit can be saved.\")\nelif $changed == [] and (.nodeStatus != \"draft\" or .publish != true) then {verdict:\"no_change\",refusal:\"\",changes:[]}\nelif $changed == [] and .missingFields != [] then refuse(\"The page could not be read, so no edit can be saved.\")\nelse (.proposedFields | map({field,before:$old[.field],after:.value})) as $changes\n| (reduce $changes[] as $c ({}; .[$c.field] = $c.after) | tojson) as $fields\n| (if $changes == [] then \"publish\" elif .nodeStatus == \"published\" then \"public\" else \"update\" end) as $step\n| (if $step == \"public\" then (.binding | tojson) else \"\" end) as $binding\n| ({instanceId,nodeId,agent_run_id:(.cinatra_run_id // \"\")}\n   + (if $step == \"publish\" then {} elif $step == \"update\" then {fieldsJson:$fields}\n      else {fieldsJson:$fields,expectedBindingJson:$binding} end)) as $inputs\n| if ($inputs | tojson | utf8bytelength) > 65536 then refuse(\"The change is too long to be released, so nothing was saved.\")\n  else {verdict:\"write\",refusal:\"\",writeStep:$step,publishAfter:(if $step == \"update\" and .publish == true then \"yes\" else \"no\" end),\n        fieldsJson:$fields,expectedBindingJson:$binding,changes:$changes} end end end end;\ndef proposal: (if .nodeId | type == \"string\" then .nodeId |= sub(\"^0+\";\"\") else . end)\n| {instanceId,nodeId,writeStep:\"\",publishAfter:\"no\",fieldsJson:\"\",expectedBindingJson:\"\",changes:[]} + check; proposal | .publishAfter",
+        "instanceId": "def custom: test(\"\\\\Afield_[a-z0-9_]+\\\\z\"); def entries_ok: type == \"array\" and all(.[]; type == \"object\" and keys == [\"field\",\"value\"] and (.field | type == \"string\" and length > 0) and (.value | type == \"string\")) and length == (map(.field) | unique | length); def read_ok: (.nodeId | type == \"string\" and test(\"\\\\A0*[1-9][0-9]*\\\\z\")) and (.instanceId | type == \"string\" and length > 0) and (.error | type == \"object\" and .code == \"\") and (.title | type == \"string\") and (.body | type == \"string\") and (.missingFields == [] or .missingFields == [\"body\"]) and (.fieldValues | entries_ok and all(.[]; .field | custom)); def normalized: if test(\"\\\\A[\\\\s\\uFEFF]*\\\\z\") then \"\" else . end; def refuse($why): {verdict:\"refused\",refusal:$why}; def check: if read_ok | not then refuse(\"The page could not be read, so no edit can be saved.\") elif .nodeStatus != \"published\" and .nodeStatus != \"draft\" then refuse(\"The page's status was not read as published or draft, so no edit can be saved.\") else ((reduce .fieldValues[] as $r ({}; .[$r.field] = $r.value)) + {title,body}) as $old | if (.proposedFields | entries_ok and all(.[]; .field as $f | ($f == \"title\" or $f == \"body\" or ($f | custom)) and ($old | has($f)))) | not then refuse(\"The proposed change names a field twice or a field that cannot be changed, so nothing was saved.\") elif .missingFields != [] and any(.proposedFields[]; .field == \"body\") then refuse(\"The page could not be read, so no edit can be saved.\") else .proposedFields |= map(select((.value | normalized) != ($old[.field] | normalized))) | (.proposedFields | map(.field)) as $changed | if any(.proposedFields[]; (.value | normalized) == \"\") then refuse(\"A field cannot be emptied by this agent, so nothing was saved.\") elif $changed != [] and .nodeStatus == \"published\" and (.nodeLanguage | type == \"string\" and test(\"\\\\A[a-zA-Z0-9_-]+\\\\z\") | not) then refuse(\"The page's language was not read, so no edit can be saved.\")\nelif $changed != [] and .nodeStatus == \"published\" and (. as $page | .binding | type == \"object\" and .published == true and .instanceId == $page.instanceId and (.nid | tostring) == $page.nodeId and .language == $page.nodeLanguage and all($changed[]; . as $f | ($page.pageFields | type == \"object\" and has($f)) and ($page.pageFields[$f] | if type == \"number\" or type == \"boolean\" then tostring else . end) == $old[$f]) | not) then refuse(\"The page could not be read, so no edit can be saved.\")\nelif $changed == [] and (.nodeStatus != \"draft\" or .publish != true) then {verdict:\"no_change\",refusal:\"\",changes:[]}\nelif $changed == [] and .missingFields != [] then refuse(\"The page could not be read, so no edit can be saved.\")\nelse (.proposedFields | map({field,before:$old[.field],after:.value})) as $changes\n| (reduce $changes[] as $c ({}; .[$c.field] = $c.after) | tojson) as $fields\n| (if $changes == [] then \"publish\" elif .nodeStatus == \"published\" then \"public\" else \"update\" end) as $step\n| (if $step == \"public\" then (.binding | tojson) else \"\" end) as $binding\n| ({instanceId,nodeId,agent_run_id:(.cinatra_run_id // \"\")}\n   + (if $step == \"publish\" then {} elif $step == \"update\" then {fieldsJson:$fields}\n      else {fieldsJson:$fields,expectedBindingJson:$binding} end)) as $inputs\n| if ($inputs | tojson | utf8bytelength) > 65536 then refuse(\"The change is too long to be released, so nothing was saved.\")\n  else {verdict:\"write\",refusal:\"\",writeStep:$step,publishAfter:(if $step == \"update\" and .publish == true then \"yes\" else \"no\" end),\n        fieldsJson:$fields,expectedBindingJson:$binding,changes:$changes} end end end end;\ndef proposal: (if .nodeId | type == \"string\" then .nodeId |= sub(\"^0+\";\"\") else . end)\n| {instanceId,nodeId,writeStep:\"\",publishAfter:\"no\",fieldsJson:\"\",expectedBindingJson:\"\",changes:[]} + check; proposal | .instanceId",
+        "nodeId": "def custom: test(\"\\\\Afield_[a-z0-9_]+\\\\z\"); def entries_ok: type == \"array\" and all(.[]; type == \"object\" and keys == [\"field\",\"value\"] and (.field | type == \"string\" and length > 0) and (.value | type == \"string\")) and length == (map(.field) | unique | length); def read_ok: (.nodeId | type == \"string\" and test(\"\\\\A0*[1-9][0-9]*\\\\z\")) and (.instanceId | type == \"string\" and length > 0) and (.error | type == \"object\" and .code == \"\") and (.title | type == \"string\") and (.body | type == \"string\") and (.missingFields == [] or .missingFields == [\"body\"]) and (.fieldValues | entries_ok and all(.[]; .field | custom)); def normalized: if test(\"\\\\A[\\\\s\\uFEFF]*\\\\z\") then \"\" else . end; def refuse($why): {verdict:\"refused\",refusal:$why}; def check: if read_ok | not then refuse(\"The page could not be read, so no edit can be saved.\") elif .nodeStatus != \"published\" and .nodeStatus != \"draft\" then refuse(\"The page's status was not read as published or draft, so no edit can be saved.\") else ((reduce .fieldValues[] as $r ({}; .[$r.field] = $r.value)) + {title,body}) as $old | if (.proposedFields | entries_ok and all(.[]; .field as $f | ($f == \"title\" or $f == \"body\" or ($f | custom)) and ($old | has($f)))) | not then refuse(\"The proposed change names a field twice or a field that cannot be changed, so nothing was saved.\") elif .missingFields != [] and any(.proposedFields[]; .field == \"body\") then refuse(\"The page could not be read, so no edit can be saved.\") else .proposedFields |= map(select((.value | normalized) != ($old[.field] | normalized))) | (.proposedFields | map(.field)) as $changed | if any(.proposedFields[]; (.value | normalized) == \"\") then refuse(\"A field cannot be emptied by this agent, so nothing was saved.\") elif $changed != [] and .nodeStatus == \"published\" and (.nodeLanguage | type == \"string\" and test(\"\\\\A[a-zA-Z0-9_-]+\\\\z\") | not) then refuse(\"The page's language was not read, so no edit can be saved.\")\nelif $changed != [] and .nodeStatus == \"published\" and (. as $page | .binding | type == \"object\" and .published == true and .instanceId == $page.instanceId and (.nid | tostring) == $page.nodeId and .language == $page.nodeLanguage and all($changed[]; . as $f | ($page.pageFields | type == \"object\" and has($f)) and ($page.pageFields[$f] | if type == \"number\" or type == \"boolean\" then tostring else . end) == $old[$f]) | not) then refuse(\"The page could not be read, so no edit can be saved.\")\nelif $changed == [] and (.nodeStatus != \"draft\" or .publish != true) then {verdict:\"no_change\",refusal:\"\",changes:[]}\nelif $changed == [] and .missingFields != [] then refuse(\"The page could not be read, so no edit can be saved.\")\nelse (.proposedFields | map({field,before:$old[.field],after:.value})) as $changes\n| (reduce $changes[] as $c ({}; .[$c.field] = $c.after) | tojson) as $fields\n| (if $changes == [] then \"publish\" elif .nodeStatus == \"published\" then \"public\" else \"update\" end) as $step\n| (if $step == \"public\" then (.binding | tojson) else \"\" end) as $binding\n| ({instanceId,nodeId,agent_run_id:(.cinatra_run_id // \"\")}\n   + (if $step == \"publish\" then {} elif $step == \"update\" then {fieldsJson:$fields}\n      else {fieldsJson:$fields,expectedBindingJson:$binding} end)) as $inputs\n| if ($inputs | tojson | utf8bytelength) > 65536 then refuse(\"The change is too long to be released, so nothing was saved.\")\n  else {verdict:\"write\",refusal:\"\",writeStep:$step,publishAfter:(if $step == \"update\" and .publish == true then \"yes\" else \"no\" end),\n        fieldsJson:$fields,expectedBindingJson:$binding,changes:$changes} end end end end;\ndef proposal: (if .nodeId | type == \"string\" then .nodeId |= sub(\"^0+\";\"\") else . end)\n| {instanceId,nodeId,writeStep:\"\",publishAfter:\"no\",fieldsJson:\"\",expectedBindingJson:\"\",changes:[]} + check; proposal | .nodeId",
+        "fieldsJson": "def custom: test(\"\\\\Afield_[a-z0-9_]+\\\\z\"); def entries_ok: type == \"array\" and all(.[]; type == \"object\" and keys == [\"field\",\"value\"] and (.field | type == \"string\" and length > 0) and (.value | type == \"string\")) and length == (map(.field) | unique | length); def read_ok: (.nodeId | type == \"string\" and test(\"\\\\A0*[1-9][0-9]*\\\\z\")) and (.instanceId | type == \"string\" and length > 0) and (.error | type == \"object\" and .code == \"\") and (.title | type == \"string\") and (.body | type == \"string\") and (.missingFields == [] or .missingFields == [\"body\"]) and (.fieldValues | entries_ok and all(.[]; .field | custom)); def normalized: if test(\"\\\\A[\\\\s\\uFEFF]*\\\\z\") then \"\" else . end; def refuse($why): {verdict:\"refused\",refusal:$why}; def check: if read_ok | not then refuse(\"The page could not be read, so no edit can be saved.\") elif .nodeStatus != \"published\" and .nodeStatus != \"draft\" then refuse(\"The page's status was not read as published or draft, so no edit can be saved.\") else ((reduce .fieldValues[] as $r ({}; .[$r.field] = $r.value)) + {title,body}) as $old | if (.proposedFields | entries_ok and all(.[]; .field as $f | ($f == \"title\" or $f == \"body\" or ($f | custom)) and ($old | has($f)))) | not then refuse(\"The proposed change names a field twice or a field that cannot be changed, so nothing was saved.\") elif .missingFields != [] and any(.proposedFields[]; .field == \"body\") then refuse(\"The page could not be read, so no edit can be saved.\") else .proposedFields |= map(select((.value | normalized) != ($old[.field] | normalized))) | (.proposedFields | map(.field)) as $changed | if any(.proposedFields[]; (.value | normalized) == \"\") then refuse(\"A field cannot be emptied by this agent, so nothing was saved.\") elif $changed != [] and .nodeStatus == \"published\" and (.nodeLanguage | type == \"string\" and test(\"\\\\A[a-zA-Z0-9_-]+\\\\z\") | not) then refuse(\"The page's language was not read, so no edit can be saved.\")\nelif $changed != [] and .nodeStatus == \"published\" and (. as $page | .binding | type == \"object\" and .published == true and .instanceId == $page.instanceId and (.nid | tostring) == $page.nodeId and .language == $page.nodeLanguage and all($changed[]; . as $f | ($page.pageFields | type == \"object\" and has($f)) and ($page.pageFields[$f] | if type == \"number\" or type == \"boolean\" then tostring else . end) == $old[$f]) | not) then refuse(\"The page could not be read, so no edit can be saved.\")\nelif $changed == [] and (.nodeStatus != \"draft\" or .publish != true) then {verdict:\"no_change\",refusal:\"\",changes:[]}\nelif $changed == [] and .missingFields != [] then refuse(\"The page could not be read, so no edit can be saved.\")\nelse (.proposedFields | map({field,before:$old[.field],after:.value})) as $changes\n| (reduce $changes[] as $c ({}; .[$c.field] = $c.after) | tojson) as $fields\n| (if $changes == [] then \"publish\" elif .nodeStatus == \"published\" then \"public\" else \"update\" end) as $step\n| (if $step == \"public\" then (.binding | tojson) else \"\" end) as $binding\n| ({instanceId,nodeId,agent_run_id:(.cinatra_run_id // \"\")}\n   + (if $step == \"publish\" then {} elif $step == \"update\" then {fieldsJson:$fields}\n      else {fieldsJson:$fields,expectedBindingJson:$binding} end)) as $inputs\n| if ($inputs | tojson | utf8bytelength) > 65536 then refuse(\"The change is too long to be released, so nothing was saved.\")\n  else {verdict:\"write\",refusal:\"\",writeStep:$step,publishAfter:(if $step == \"update\" and .publish == true then \"yes\" else \"no\" end),\n        fieldsJson:$fields,expectedBindingJson:$binding,changes:$changes} end end end end;\ndef proposal: (if .nodeId | type == \"string\" then .nodeId |= sub(\"^0+\";\"\") else . end)\n| {instanceId,nodeId,writeStep:\"\",publishAfter:\"no\",fieldsJson:\"\",expectedBindingJson:\"\",changes:[]} + check; proposal | .fieldsJson",
+        "expectedBindingJson": "def custom: test(\"\\\\Afield_[a-z0-9_]+\\\\z\"); def entries_ok: type == \"array\" and all(.[]; type == \"object\" and keys == [\"field\",\"value\"] and (.field | type == \"string\" and length > 0) and (.value | type == \"string\")) and length == (map(.field) | unique | length); def read_ok: (.nodeId | type == \"string\" and test(\"\\\\A0*[1-9][0-9]*\\\\z\")) and (.instanceId | type == \"string\" and length > 0) and (.error | type == \"object\" and .code == \"\") and (.title | type == \"string\") and (.body | type == \"string\") and (.missingFields == [] or .missingFields == [\"body\"]) and (.fieldValues | entries_ok and all(.[]; .field | custom)); def normalized: if test(\"\\\\A[\\\\s\\uFEFF]*\\\\z\") then \"\" else . end; def refuse($why): {verdict:\"refused\",refusal:$why}; def check: if read_ok | not then refuse(\"The page could not be read, so no edit can be saved.\") elif .nodeStatus != \"published\" and .nodeStatus != \"draft\" then refuse(\"The page's status was not read as published or draft, so no edit can be saved.\") else ((reduce .fieldValues[] as $r ({}; .[$r.field] = $r.value)) + {title,body}) as $old | if (.proposedFields | entries_ok and all(.[]; .field as $f | ($f == \"title\" or $f == \"body\" or ($f | custom)) and ($old | has($f)))) | not then refuse(\"The proposed change names a field twice or a field that cannot be changed, so nothing was saved.\") elif .missingFields != [] and any(.proposedFields[]; .field == \"body\") then refuse(\"The page could not be read, so no edit can be saved.\") else .proposedFields |= map(select((.value | normalized) != ($old[.field] | normalized))) | (.proposedFields | map(.field)) as $changed | if any(.proposedFields[]; (.value | normalized) == \"\") then refuse(\"A field cannot be emptied by this agent, so nothing was saved.\") elif $changed != [] and .nodeStatus == \"published\" and (.nodeLanguage | type == \"string\" and test(\"\\\\A[a-zA-Z0-9_-]+\\\\z\") | not) then refuse(\"The page's language was not read, so no edit can be saved.\")\nelif $changed != [] and .nodeStatus == \"published\" and (. as $page | .binding | type == \"object\" and .published == true and .instanceId == $page.instanceId and (.nid | tostring) == $page.nodeId and .language == $page.nodeLanguage and all($changed[]; . as $f | ($page.pageFields | type == \"object\" and has($f)) and ($page.pageFields[$f] | if type == \"number\" or type == \"boolean\" then tostring else . end) == $old[$f]) | not) then refuse(\"The page could not be read, so no edit can be saved.\")\nelif $changed == [] and (.nodeStatus != \"draft\" or .publish != true) then {verdict:\"no_change\",refusal:\"\",changes:[]}\nelif $changed == [] and .missingFields != [] then refuse(\"The page could not be read, so no edit can be saved.\")\nelse (.proposedFields | map({field,before:$old[.field],after:.value})) as $changes\n| (reduce $changes[] as $c ({}; .[$c.field] = $c.after) | tojson) as $fields\n| (if $changes == [] then \"publish\" elif .nodeStatus == \"published\" then \"public\" else \"update\" end) as $step\n| (if $step == \"public\" then (.binding | tojson) else \"\" end) as $binding\n| ({instanceId,nodeId,agent_run_id:(.cinatra_run_id // \"\")}\n   + (if $step == \"publish\" then {} elif $step == \"update\" then {fieldsJson:$fields}\n      else {fieldsJson:$fields,expectedBindingJson:$binding} end)) as $inputs\n| if ($inputs | tojson | utf8bytelength) > 65536 then refuse(\"The change is too long to be released, so nothing was saved.\")\n  else {verdict:\"write\",refusal:\"\",writeStep:$step,publishAfter:(if $step == \"update\" and .publish == true then \"yes\" else \"no\" end),\n        fieldsJson:$fields,expectedBindingJson:$binding,changes:$changes} end end end end;\ndef proposal: (if .nodeId | type == \"string\" then .nodeId |= sub(\"^0+\";\"\") else . end)\n| {instanceId,nodeId,writeStep:\"\",publishAfter:\"no\",fieldsJson:\"\",expectedBindingJson:\"\",changes:[]} + check; proposal | .expectedBindingJson",
+        "pages": "def custom: test(\"\\\\Afield_[a-z0-9_]+\\\\z\"); def entries_ok: type == \"array\" and all(.[]; type == \"object\" and keys == [\"field\",\"value\"] and (.field | type == \"string\" and length > 0) and (.value | type == \"string\")) and length == (map(.field) | unique | length); def read_ok: (.nodeId | type == \"string\" and test(\"\\\\A0*[1-9][0-9]*\\\\z\")) and (.instanceId | type == \"string\" and length > 0) and (.error | type == \"object\" and .code == \"\") and (.title | type == \"string\") and (.body | type == \"string\") and (.missingFields == [] or .missingFields == [\"body\"]) and (.fieldValues | entries_ok and all(.[]; .field | custom)); def normalized: if test(\"\\\\A[\\\\s\\uFEFF]*\\\\z\") then \"\" else . end; def refuse($why): {verdict:\"refused\",refusal:$why}; def check: if read_ok | not then refuse(\"The page could not be read, so no edit can be saved.\") elif .nodeStatus != \"published\" and .nodeStatus != \"draft\" then refuse(\"The page's status was not read as published or draft, so no edit can be saved.\") else ((reduce .fieldValues[] as $r ({}; .[$r.field] = $r.value)) + {title,body}) as $old | if (.proposedFields | entries_ok and all(.[]; .field as $f | ($f == \"title\" or $f == \"body\" or ($f | custom)) and ($old | has($f)))) | not then refuse(\"The proposed change names a field twice or a field that cannot be changed, so nothing was saved.\") elif .missingFields != [] and any(.proposedFields[]; .field == \"body\") then refuse(\"The page could not be read, so no edit can be saved.\") else .proposedFields |= map(select((.value | normalized) != ($old[.field] | normalized))) | (.proposedFields | map(.field)) as $changed | if any(.proposedFields[]; (.value | normalized) == \"\") then refuse(\"A field cannot be emptied by this agent, so nothing was saved.\") elif $changed != [] and .nodeStatus == \"published\" and (.nodeLanguage | type == \"string\" and test(\"\\\\A[a-zA-Z0-9_-]+\\\\z\") | not) then refuse(\"The page's language was not read, so no edit can be saved.\")\nelif $changed != [] and .nodeStatus == \"published\" and (. as $page | .binding | type == \"object\" and .published == true and .instanceId == $page.instanceId and (.nid | tostring) == $page.nodeId and .language == $page.nodeLanguage and all($changed[]; . as $f | ($page.pageFields | type == \"object\" and has($f)) and ($page.pageFields[$f] | if type == \"number\" or type == \"boolean\" then tostring else . end) == $old[$f]) | not) then refuse(\"The page could not be read, so no edit can be saved.\")\nelif $changed == [] and (.nodeStatus != \"draft\" or .publish != true) then {verdict:\"no_change\",refusal:\"\",changes:[]}\nelif $changed == [] and .missingFields != [] then refuse(\"The page could not be read, so no edit can be saved.\")\nelse (.proposedFields | map({field,before:$old[.field],after:.value})) as $changes\n| (reduce $changes[] as $c ({}; .[$c.field] = $c.after) | tojson) as $fields\n| (if $changes == [] then \"publish\" elif .nodeStatus == \"published\" then \"public\" else \"update\" end) as $step\n| (if $step == \"public\" then (.binding | tojson) else \"\" end) as $binding\n| ({instanceId,nodeId,agent_run_id:(.cinatra_run_id // \"\")}\n   + (if $step == \"publish\" then {} elif $step == \"update\" then {fieldsJson:$fields}\n      else {fieldsJson:$fields,expectedBindingJson:$binding} end)) as $inputs\n| if ($inputs | tojson | utf8bytelength) > 65536 then refuse(\"The change is too long to be released, so nothing was saved.\")\n  else {verdict:\"write\",refusal:\"\",writeStep:$step,publishAfter:(if $step == \"update\" and .publish == true then \"yes\" else \"no\" end),\n        fieldsJson:$fields,expectedBindingJson:$binding,changes:$changes} end end end end;\ndef proposal: (if .nodeId | type == \"string\" then .nodeId |= sub(\"^0+\";\"\") else . end)\n| {instanceId,nodeId,writeStep:\"\",publishAfter:\"no\",fieldsJson:\"\",expectedBindingJson:\"\",changes:[]} + check; def entity:\n  ({amp:\"&\",lt:\"<\",gt:\">\",quot:\"\\\"\",apos:\"'\",nbsp:\" \"} [.] //\n    (ascii_downcase | (if startswith(\"#x\") then [16,.[2:]] else [10,.[1:]] end) as [$base,$digits]\n    | reduce ($digits | explode[]) as $d (0; . * $base + (if $d >= 97 then $d-87 else $d-48 end))\n    | if . > 1114111 or (. >= 55296 and . <= 57343) then \"�\" else [.] | implode end));\ndef tag: \"<!--(?m:.*?)-->|</?[a-zA-Z!](?:[^<>\\\"']|\\\"[^\\\"]*\\\"|'[^']*')*>\";\ndef words:\n  gsub(\"(?<markup>\" + tag + \")\"; if .markup | test(\"^<!--|^</?(a|b|big|code|del|em|i|ins|mark|s|small|span|strong|sub|sup|u)(?=[[:space:]/>])\";\"i\") then \"\" else \" \" end)\n  | gsub(\"&(?<name>amp|lt|gt|quot|apos|nbsp|#[0-9]+|#[xX][0-9a-fA-F]+);\"; .name | entity)\n  | gsub(\"[[:space:] ]+\"; \" \") | ltrimstr(\" \") | rtrimstr(\" \");\ndef block($raw;$name):\n  {raw:$raw,kind:(if $name == \"li\" then \"list-item\" elif $name == \"p\" then \"paragraph\" else \"heading\" end),\n   level:(if $name|startswith(\"h\") then $name[1:]|tonumber else null end)};\ndef blocks:\n  def flush:\n    if .name or (.pending|words) != \"\" then\n      .list += [block(.pending; .name // \"p\")] | .pending = \"\" | .name = null\n    else . end;\n  reduce scan(tag + \"|[^<]+|<\") as $token ({list:[],pending:\"\"};\n    ([$token | capture(\"^<(?<close>/?)(?<name>h[1-6]|p|li)(?=[[:space:]/>])\";\"i\")][0]) as $t\n    | if $t.close == \"\" then flush | .name = ($t.name|ascii_downcase) | .pending += $token\n      elif $t and ($t.name|ascii_downcase) == .name then .pending += $token | flush\n      else .pending += $token end)\n  | flush\n  | if .pending == \"\" then .list elif .list == [] then [block(.pending;\"p\")]\n    else .list[-1].raw += .pending | .list end;\ndef anchors($a;$b):\n  ($a|length) as $m | ($b|length) as $n\n  | if $m > 200 or $n > 200 or $m*$n == 0 then []\n    else\n      (reduce range($m) as $i ([[range($n+1)|0]];\n        .[-1] as $prev | . + [reduce range($n) as $j ([0];\n          . + [if $a[$i].raw == $b[$j].raw then $prev[$j]+1\n               else ([$prev[$j+1],.[-1]]|max) end])])) as $dp\n      | {i:$m,j:$n,pairs:[]}\n      | until(.i == 0 or .j == 0;\n          if $a[.i-1].raw == $b[.j-1].raw then .i -= 1 | .j -= 1 | .pairs += [[.i,.j]]\n          elif $dp[.i-1][.j] >= $dp[.i][.j-1] then .i -= 1 else .j -= 1 end)\n      | .pairs | reverse end;\ndef merge($old;$new):\n  ($old|length) as $m | ($new|length) as $n\n  | (0 | until(. >= $m or . >= $n or $old[.] != $new[.]; .+1)) as $start\n  | (0 | until(. >= $m-$start or . >= $n-$start or $old[$m - . - 1] != $new[$n - . - 1]; .+1)) as $tail\n  | $old[$start:$m-$tail] as $a | $new[$start:$n-$tail] as $b\n  | foreach (anchors($a;$b) + [[($a|length),($b|length)]])[] as [$i,$j]\n      ({x:0,y:0,pos:$start};\n       .count = ([$i-.x,$j-.y]|max)\n       | .pairs = [range(.count) as $k | {position:(.pos+$k),\n           old:(if .x+$k < $i then $a[.x+$k] else null end),\n           new:(if .y+$k < $j then $b[.y+$k] else null end)}]\n       | .pos += .count+1 | .x = $i+1 | .y = $j+1;\n       .pairs[]);\ndef excerpts:\n  [.changes[] | .field as $region\n   | (if .field != \"title\" then merge((.before|blocks);(.after|blocks))\n      else \"h1\" as $name\n      | {position:0,old:block(.before;$name),new:block(.after;$name)} end)\n   | select(.old.raw != .new.raw)\n   | (.new // .old) as $shape\n   | {region:$region,position,kind:$shape.kind,level:$shape.level,\n      published:((.old.raw // \"\")|words),proposed:((.new.raw // \"\")|words)}]\n  | if length <= 200 then . else\n      .[199:] as $rest | .[:199] + [.[199] + {kind:\"paragraph\",level:null,\n        published:([$rest[].published|select(.!=\"\")]|join(\" \")),\n        proposed:([$rest[].proposed|select(.!=\"\")]|join(\" \"))}] end;\ndef shown($node):\n  if .writeStep == \"publish\" then\n    .changes = ([{field:\"title\",value:$node.title},{field:\"body\",value:$node.body}] + $node.fieldValues | map({field,before:\"\",after:.value}))\n    | excerpts | map(select(.proposed != \"\"))\n  else excerpts end;\ndef pages($node):\n  if .verdict != \"write\" then [] else\n     .nodeId as $id | ($node.title | if test(\"\\\\A\\\\s*\\\\z\") then $id else . end) as $title\n    | ($node.address | if type == \"string\" and . != \"\" then . else null end) as $address\n    | (if $address then $address + \"/edit\" else null end) as $cms\n    | ([\"title\",\"body\"] + ($node.fieldValues | map(.field))) as $order\n    | .changes |= sort_by(.field as $f | $order | index($f))\n    | [{title:(first(.changes[] | select(.field == \"title\") | .after) // $title),content:({cinatraCmsPage:1,system:\"drupal\",page:{title:$title,address:$address,cmsAddress:$cms},excerpts:shown($node),cinatraCall:{instanceId,nodeId,fieldsJson,expectedBindingJson}}|tojson)}] end;\n. as $node | proposal | pages($node)",
+        "changes": "def custom: test(\"\\\\Afield_[a-z0-9_]+\\\\z\"); def entries_ok: type == \"array\" and all(.[]; type == \"object\" and keys == [\"field\",\"value\"] and (.field | type == \"string\" and length > 0) and (.value | type == \"string\")) and length == (map(.field) | unique | length); def read_ok: (.nodeId | type == \"string\" and test(\"\\\\A0*[1-9][0-9]*\\\\z\")) and (.instanceId | type == \"string\" and length > 0) and (.error | type == \"object\" and .code == \"\") and (.title | type == \"string\") and (.body | type == \"string\") and (.missingFields == [] or .missingFields == [\"body\"]) and (.fieldValues | entries_ok and all(.[]; .field | custom)); def normalized: if test(\"\\\\A[\\\\s\\uFEFF]*\\\\z\") then \"\" else . end; def refuse($why): {verdict:\"refused\",refusal:$why}; def check: if read_ok | not then refuse(\"The page could not be read, so no edit can be saved.\") elif .nodeStatus != \"published\" and .nodeStatus != \"draft\" then refuse(\"The page's status was not read as published or draft, so no edit can be saved.\") else ((reduce .fieldValues[] as $r ({}; .[$r.field] = $r.value)) + {title,body}) as $old | if (.proposedFields | entries_ok and all(.[]; .field as $f | ($f == \"title\" or $f == \"body\" or ($f | custom)) and ($old | has($f)))) | not then refuse(\"The proposed change names a field twice or a field that cannot be changed, so nothing was saved.\") elif .missingFields != [] and any(.proposedFields[]; .field == \"body\") then refuse(\"The page could not be read, so no edit can be saved.\") else .proposedFields |= map(select((.value | normalized) != ($old[.field] | normalized))) | (.proposedFields | map(.field)) as $changed | if any(.proposedFields[]; (.value | normalized) == \"\") then refuse(\"A field cannot be emptied by this agent, so nothing was saved.\") elif $changed != [] and .nodeStatus == \"published\" and (.nodeLanguage | type == \"string\" and test(\"\\\\A[a-zA-Z0-9_-]+\\\\z\") | not) then refuse(\"The page's language was not read, so no edit can be saved.\")\nelif $changed != [] and .nodeStatus == \"published\" and (. as $page | .binding | type == \"object\" and .published == true and .instanceId == $page.instanceId and (.nid | tostring) == $page.nodeId and .language == $page.nodeLanguage and all($changed[]; . as $f | ($page.pageFields | type == \"object\" and has($f)) and ($page.pageFields[$f] | if type == \"number\" or type == \"boolean\" then tostring else . end) == $old[$f]) | not) then refuse(\"The page could not be read, so no edit can be saved.\")\nelif $changed == [] and (.nodeStatus != \"draft\" or .publish != true) then {verdict:\"no_change\",refusal:\"\",changes:[]}\nelif $changed == [] and .missingFields != [] then refuse(\"The page could not be read, so no edit can be saved.\")\nelse (.proposedFields | map({field,before:$old[.field],after:.value})) as $changes\n| (reduce $changes[] as $c ({}; .[$c.field] = $c.after) | tojson) as $fields\n| (if $changes == [] then \"publish\" elif .nodeStatus == \"published\" then \"public\" else \"update\" end) as $step\n| (if $step == \"public\" then (.binding | tojson) else \"\" end) as $binding\n| ({instanceId,nodeId,agent_run_id:(.cinatra_run_id // \"\")}\n   + (if $step == \"publish\" then {} elif $step == \"update\" then {fieldsJson:$fields}\n      else {fieldsJson:$fields,expectedBindingJson:$binding} end)) as $inputs\n| if ($inputs | tojson | utf8bytelength) > 65536 then refuse(\"The change is too long to be released, so nothing was saved.\")\n  else {verdict:\"write\",refusal:\"\",writeStep:$step,publishAfter:(if $step == \"update\" and .publish == true then \"yes\" else \"no\" end),\n        fieldsJson:$fields,expectedBindingJson:$binding,changes:$changes} end end end end;\ndef proposal: (if .nodeId | type == \"string\" then .nodeId |= sub(\"^0+\";\"\") else . end)\n| {instanceId,nodeId,writeStep:\"\",publishAfter:\"no\",fieldsJson:\"\",expectedBindingJson:\"\",changes:[]} + check; proposal | .changes"
       },
       "llm_config": null,
       "retry": false,
@@ -1799,12 +2202,12 @@
       "branches": [
         "default",
         "update",
-        "draft",
+        "public",
         "publish"
       ],
       "mapping": {
         "update": "update",
-        "draft": "draft",
+        "public": "public",
         "publish": "publish"
       }
     },
@@ -1889,20 +2292,19 @@
         "no": "no"
       }
     },
-    "save_draft_revision": {
+    "change_public_page": {
       "component_type": "ApiNode",
-      "id": "save_draft_revision",
-      "name": "Save a protected draft revision",
+      "id": "change_public_page",
+      "name": "Change the public page",
       "url": "{{CINATRA_BASE_URL}}/api/agents/passthrough",
       "http_method": "POST",
       "data": {
-        "tool": "drupal_node_create_draft_revision",
+        "tool": "drupal_node_publish",
         "input": {
           "instanceId": "{{ instanceId }}",
           "nodeId": "{{ nodeId }}",
-          "language": "{{ language }}",
           "fieldsJson": "{{ fieldsJson }}",
-          "expectedFieldsJson": "{{ expectedFieldsJson }}"
+          "expectedBindingJson": "{{ expectedBindingJson }}"
         },
         "agent_run_id": "{{ agent_run_id }}"
       },
@@ -1916,15 +2318,11 @@
           "type": "string"
         },
         {
-          "title": "language",
-          "type": "string"
-        },
-        {
           "title": "fieldsJson",
           "type": "string"
         },
         {
-          "title": "expectedFieldsJson",
+          "title": "expectedBindingJson",
           "type": "string"
         },
         {
@@ -1934,7 +2332,7 @@
       ],
       "outputs": [
         {
-          "title": "success",
+          "title": "ok",
           "type": "boolean",
           "default": false
         },
@@ -1950,6 +2348,127 @@
           "requiresApproval": false,
           "publishes": true,
           "packageName": "@cinatra-ai/drupal-agent"
+        }
+      }
+    },
+    "public_result": {
+      "component_type": "PluginTemplateNode",
+      "id": "public_result",
+      "name": "Look whether the page was saved",
+      "metadata": {
+        "cinatra": {
+          "riskClass": "read_only",
+          "requiresApproval": false
+        }
+      },
+      "inputs": [
+        {
+          "title": "ok",
+          "type": "boolean",
+          "default": false
+        }
+      ],
+      "outputs": [
+        {
+          "title": "output",
+          "type": "string"
+        }
+      ],
+      "branches": [
+        "next"
+      ],
+      "input_mapping": {},
+      "output_mapping": {},
+      "template": "{# pyagentspec-input-hint (do not remove): {{ ok }} #}{% if ok == true %}saved{% else %}refused{% endif %}",
+      "component_plugin_name": "NodesPlugin",
+      "component_plugin_version": "26.1.0"
+    },
+    "public_result_branch": {
+      "component_type": "BranchingNode",
+      "id": "public_result_branch",
+      "name": "Check the saved page",
+      "metadata": {
+        "cinatra": {
+          "riskClass": "read_only",
+          "requiresApproval": false
+        }
+      },
+      "inputs": [
+        {
+          "title": "verdict",
+          "type": "string"
+        }
+      ],
+      "outputs": [],
+      "branches": [
+        "default",
+        "saved"
+      ],
+      "mapping": {
+        "saved": "saved"
+      }
+    },
+    "write_refuse_run": {
+      "component_type": "ApiNode",
+      "id": "write_refuse_run",
+      "name": "Refuse the public change",
+      "url": "{{CINATRA_BASE_URL}}/api/agents/passthrough",
+      "http_method": "POST",
+      "data": {
+        "tool": "run_refuse",
+        "input": {
+          "sentence": "{{ sentence }}"
+        },
+        "agent_run_id": "{{ cinatra_run_id }}"
+      },
+      "inputs": [
+        {
+          "title": "sentence",
+          "type": "string",
+          "default": ""
+        },
+        {
+          "title": "cinatra_run_id",
+          "type": "string",
+          "default": ""
+        }
+      ],
+      "outputs": [
+        {
+          "title": "ok",
+          "type": "boolean",
+          "default": false
+        }
+      ],
+      "metadata": {
+        "cinatra": {
+          "riskClass": "read_only",
+          "requiresApproval": false,
+          "packageName": "@cinatra-ai/drupal-agent",
+          "description": "Fail the run with the site connector's own sentence."
+        }
+      }
+    },
+    "write_refused": {
+      "component_type": "OutputMessageNode",
+      "id": "write_refused",
+      "name": "Report the refused write",
+      "inputs": [
+        {
+          "title": "nodeId",
+          "type": "string"
+        },
+        {
+          "title": "reason",
+          "type": "string",
+          "default": ""
+        }
+      ],
+      "message": "{# {{ nodeId }} {{ reason }} #}{\"nodeId\":{{ nodeId | tojson }},\"changes\":[],\"reason\":{{ reason | tojson }}}",
+      "metadata": {
+        "cinatra": {
+          "purpose": "proposal-refusal",
+          "description": "Return an empty diff if the refusal call returns."
         }
       }
     },

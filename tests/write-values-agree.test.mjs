@@ -15,6 +15,20 @@ const base = {
   title: "Old", body: "Old", fieldValues: [old], proposedFields: [title], missingFields: [],
 };
 
+/** What the read of the binding answers for the page of `input`. */
+function readBinding({ nodeId, instanceId, nodeLanguage, title, body, fieldValues }) {
+  return JSON.parse(JSON.stringify({
+    binding: { instanceId, target: address, nid: Number(nodeId), language: nodeLanguage, published: true,
+      expected_default_revision_id: 10, expected_latest_revision_id: 10, expected_changed: 1700000000,
+      workflow_fingerprint: "a".repeat(64), preimage_fingerprint: "c".repeat(64) },
+    fields: { title, body, ...Object.fromEntries((Array.isArray(fieldValues) ? fieldValues : []).filter(Boolean).map(f => [f.field, f.value])) },
+  }));
+}
+const withBinding = (input) => {
+  const { binding, fields } = readBinding(input);
+  return { ...input, binding, pageFields: fields };
+};
+
 function accepts(fields) {
   return { verdict: fields.length ? "write" : "no_change", refusal: "", fields };
 }
@@ -31,9 +45,9 @@ const empty = refuses("A field cannot be emptied by this agent, so nothing was s
 const large = refuses("The change is too long to be released, so nothing was saved.");
 const edit = accepts([title]), none = accepts([]);
 const budget = 65536 - Buffer.byteLength(JSON.stringify({
-  instanceId: base.instanceId, nodeId: base.nodeId, language: base.nodeLanguage,
+  instanceId: base.instanceId, nodeId: base.nodeId,
   agent_run_id: base.cinatra_run_id, fieldsJson: JSON.stringify({ title: "" }),
-  expectedFieldsJson: JSON.stringify({ title: base.title }),
+  expectedBindingJson: JSON.stringify(readBinding(base).binding),
 }));
 const at = { ...title, value: "é" + "x".repeat(budget - 2) };
 const below = { ...title, value: at.value.slice(0, -1) };
@@ -158,7 +172,7 @@ const cases = [
   ["title", "65535 bytes", { proposedFields: [below] }, accepts([below])],
   ["title", "65536 bytes", { proposedFields: [at] }, accepts([at])],
   ["title", "65537 bytes", { proposedFields: [{ ...at, value: at.value + "x" }] }, large],
-  ["body", "long changed body before edit", { body: "x".repeat(100000), proposedFields: [body] }, large],
+  ["body", "long changed body before edit", { body: "x".repeat(100000), proposedFields: [body] }, accepts([body])],
   ["title", "long unchanged body", { body: "x".repeat(100000) }, edit],
 ];
 
@@ -179,9 +193,11 @@ for (const [key, label, patch, expected] of cases) {
   test(`${key} ${label}${source} expects ${expected.verdict}`, () => {
     const input = JSON.parse(JSON.stringify({ ...base, ...patch }));
     const { nodeId, instanceId, cinatra_run_id, proposedFields, publish, ...read_node } = input;
-    const sources = { start: { nodeId, instanceId, cinatra_run_id }, read_node, compose_change: { proposedFields, publish } };
+    const sources = { start: { nodeId, instanceId, cinatra_run_id }, read_node, compose_change: { proposedFields, publish },
+      read_binding: readBinding(input) };
     const values = inputsFor(wrap.id, sources);
-    assert.deepEqual(values, { ...Object.fromEntries(wrap.inputs.map(i => [i.title, i.default])), ...input });
+    assert.deepEqual(values, { ...Object.fromEntries(wrap.inputs.map(i => [i.title, i.default])),
+      ...JSON.parse(JSON.stringify(withBinding(input))) });
     const result = extract(renderWrap(values));
     sources.proposal_check = result;
     const next = nextNode("proposal_branch", inputsFor("proposal_branch", sources).verdict);
@@ -204,7 +220,8 @@ for (const [key, label, patch, expected] of cases) {
       ...Object.fromEntries(input.fieldValues.map(f => [f.field, f.value])) };
     assert.deepEqual(result.changes, expected.fields.map(({ field, value }) => ({ field, before: before[field], after: value })));
     assert.deepEqual(JSON.parse(result.fieldsJson), Object.fromEntries(expected.fields.map(f => [f.field, f.value])));
-    assert.deepEqual(JSON.parse(result.expectedFieldsJson), Object.fromEntries(expected.fields.map(f => [f.field, before[f.field]])));
+    if (input.nodeStatus === "published") assert.deepEqual(JSON.parse(result.expectedBindingJson), sources.read_binding.binding);
+    else assert.equal(result.expectedBindingJson, "");
     assert.equal(result.nodeId, nodeId.replace(/^0+/, ""));
     assert.equal(result.instanceId, instanceId);
     assert.equal(result.pages.length, 1);
@@ -214,7 +231,7 @@ for (const [key, label, patch, expected] of cases) {
     const url = typeof input.address === "string" && input.address ? input.address : null;
     // The filed page holds exactly what each saving step hands to the site.
     const { cinatraCall } = JSON.parse(result.pages[0].content);
-    for (const step of ["update_page", "save_draft_revision", "publish_page"]) {
+    for (const step of ["update_page", "change_public_page", "publish_page"]) {
       const { agent_run_id, ...call } = inputsFor(step, sources);
       for (const [name, value] of Object.entries(call)) assert.deepEqual(cinatraCall[name], value, `${step} ${name}`);
     }
@@ -245,7 +262,7 @@ test("all outputs share the proposal check and have defaults", () => {
 test("proposal text outside JSON leaves the refusal defaults", () => {
   const result = extract("invalid", check, true);
   assert.deepEqual(result, { verdict: "", refusal: malformed.refusal, writeStep: "", publishAfter: "no",
-    instanceId: "", nodeId: "", language: "", fieldsJson: "", expectedFieldsJson: "", pages: [], changes: [] });
+    instanceId: "", nodeId: "", fieldsJson: "", expectedBindingJson: "", pages: [], changes: [] });
   assert.equal(nextNode("proposal_branch", result.verdict), "proposal_refuse_run");
   assert.deepEqual(parts.proposal_branch.mapping, { write: "write", no_change: "no_change" });
   assert.equal(check.retry, false);
@@ -256,14 +273,61 @@ test("proposal text outside JSON leaves the refusal defaults", () => {
   assert.equal(parts.proposal_refused.inputs.find(i => i.title === "reason").default, malformed.refusal);
 });
 
-function walk(proposal_check) {
+test("a public page is changed only from the state that was read with the binding", () => {
+  const good = withBinding(base);
+  const answer = (patch) => extract(renderWrap({ ...good, ...patch }));
+  assert.equal(answer({}).writeStep, "public");
+  assert.equal(answer({ publish: true }).writeStep, "public");
+  assert.equal(answer({ publish: true }).publishAfter, "no");
+  for (const [label, patch] of Object.entries({
+    "no binding": { binding: {} },
+    "another page": { binding: { ...good.binding, nid: 4 } },
+    "another site": { binding: { ...good.binding, instanceId: "other" } },
+    "another language": { binding: { ...good.binding, language: "de" } },
+    "a page that is not public any more": { binding: { ...good.binding, published: false } },
+    "a value that differs from the one the review shows as before": { pageFields: { ...good.pageFields, title: "Saved meanwhile" } },
+    "a field the site did not return": { pageFields: { body: "Old" } },
+    "a field with parts of its own": { pageFields: { ...good.pageFields, title: [{ value: "Old", extra: "x" }] } },
+  })) {
+    const result = answer(patch);
+    assert.equal(result.verdict, "refused", label);
+    assert.equal(result.refusal, read.refusal, label);
+    assert.deepEqual(result.pages, [], label);
+  }
+  // A field that the change leaves alone may differ in form.
+  assert.equal(answer({ pageFields: { ...good.pageFields, field_note: [{ uri: "x" }] } }).verdict, "write");
+  const numbers = { fieldValues: [{ field: "field_count", value: "3" }], proposedFields: [{ field: "field_count", value: "4" }] };
+  assert.equal(answer({ ...numbers, pageFields: { field_count: 3 } }).verdict, "write", "a stored number is read as its text");
+});
+
+test("only a change to a public page reads the binding", () => {
+  const { template } = parts.public_change_road;
+  assert.match(template, /\{% if nodeStatus == "published" and proposedFields %\}public\{% else %\}other\{% endif %\}$/);
+  assert.equal(nextNode("public_change_branch", "public"), "read_binding");
+  for (const other of ["other", ""]) assert.equal(nextNode("public_change_branch", other), "proposal_check_wrap");
+  assert.deepEqual(inputsFor("read_binding", { start: { nodeId: "3", instanceId: "site", cinatra_run_id: "run" } }),
+    { instanceId: "site", nodeId: "3", agent_run_id: "run" });
+});
+
+test("a refused public change ends the run as failed with the site's sentence", () => {
+  assert.match(parts.public_result.template, /\{% if ok == true %\}saved\{% else %\}refused\{% endif %\}$/);
+  assert.equal(nextNode("public_result_branch", "saved"), "emit_output");
+  for (const other of ["refused", ""]) assert.equal(nextNode("public_result_branch", other), "write_refuse_run");
+  assert.equal(parts.write_refuse_run.data.tool, "run_refuse");
+  const sources = { start: { nodeId: "3", cinatra_run_id: "run" }, change_public_page: { ok: false, message: "The page changed." } };
+  assert.deepEqual(inputsFor("write_refuse_run", sources), { sentence: "The page changed.", cinatra_run_id: "run" });
+  assert.deepEqual(inputsFor("public_result", { change_public_page: {} }), { ok: false }, "no answer is no success");
+});
+
+function walk(proposal_check, { nodeStatus, proposedFields } = {}) {
+  const road = nodeStatus === "published" && proposedFields.length ? "public" : "other";
   const path = [];
   let id = oas.start_node.$component_ref;
   while (id !== "end") {
     assert.ok(!path.includes(id));
     path.push(id);
     if (parts[id].mapping) {
-      id = nextNode(id, inputsFor(id, { proposal_check }).verdict);
+      id = nextNode(id, inputsFor(id, { proposal_check, public_change_road: { output: road }, public_result: { output: "saved" } }).verdict);
     } else {
       const edges = oas.control_flow_connections.filter(e => e.from_node.$component_ref === id);
       assert.equal(edges.length, 1);
@@ -280,23 +344,24 @@ for (const [nodeStatus, changed, publish, writes] of [
   ["draft", true, true, ["update_page", "publish_page"]],
   ["published", false, false, []],
   ["published", false, true, []],
-  ["published", true, false, ["save_draft_revision"]],
-  ["published", true, true, ["save_draft_revision"]],
+  ["published", true, false, ["change_public_page"]],
+  ["published", true, true, ["change_public_page"]],
 ]) {
   for (const refused of [false, true]) {
     test(JSON.stringify({ nodeStatus, changed, publish, refused }), () => {
-      const result = extract(renderWrap({ ...base, nodeStatus, publish, nodeId: "003",
-        proposedFields: changed ? [title] : [], error: { code: refused ? "failed" : "" } }));
-      const path = walk(result);
+      const input = { ...base, nodeStatus, publish, nodeId: "003",
+        proposedFields: changed ? [title] : [], error: { code: refused ? "failed" : "" } };
+      const result = extract(renderWrap(withBinding(input)));
+      const path = walk(result, input);
+      assert.equal(path.includes("read_binding"), nodeStatus === "published" && changed);
       const expected = refused ? [] : writes;
-      assert.deepEqual(path.filter(id => ["update_page", "publish_page", "save_draft_revision"].includes(id)), expected);
+      assert.deepEqual(path.filter(id => ["update_page", "publish_page", "change_public_page"].includes(id)), expected);
       assert.equal(path.includes("page_review_gate"), expected.length > 0);
       assert.equal(path.includes("file_page"), expected.length > 0);
       assert.equal(path.includes("proposal_refuse_run"), refused);
       assert.equal(path.at(-1), refused ? "proposal_refused" : "emit_output");
       assert.equal(result.publishAfter, expected.length === 2 ? "yes" : "no");
       assert.equal(result.nodeId, "3");
-      assert.equal(result.language, "en");
       assert.equal(result.pages.length, expected.length ? 1 : 0);
       if (!changed && expected.length) assert.deepEqual(
         JSON.parse(result.pages[0].content).excerpts.map(({ region, published, proposed }) => [region, published, proposed]),
@@ -318,7 +383,7 @@ for (const [nodeStatus, changed, publish, writes] of [
 test("only boolean true permits publishing", () => {
   for (const publish of ["true", null, undefined]) {
     for (const proposedFields of [[], [title]]) {
-      const result = extract(JSON.stringify({ ...base, nodeStatus: "draft", proposedFields, publish }));
+      const result = extract(JSON.stringify({ ...base, binding: {}, pageFields: {}, nodeStatus: "draft", proposedFields, publish }));
       assert.equal(result.verdict, proposedFields.length ? "write" : "no_change");
       assert.equal(result.publishAfter, "no");
       assert.ok(!walk(result).includes("publish_page"));
@@ -329,7 +394,7 @@ test("only boolean true permits publishing", () => {
 
 test("size counts only the inputs of the chosen write", () => {
   const huge = "x".repeat(70000);
-  const draft = { ...base, nodeStatus: "draft", title: huge };
+  const draft = { ...base, nodeStatus: "draft", title: huge, binding: {}, pageFields: {} };
   assert.equal(extract(renderWrap(draft)).writeStep, "update");
   assert.equal(extract(renderWrap({ ...draft, proposedFields: [{ ...title, value: huge + "!" }] })).refusal, large.refusal);
   assert.equal(extract(renderWrap({ ...draft, proposedFields: [], publish: true, instanceId: huge })).refusal, large.refusal);
