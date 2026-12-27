@@ -292,7 +292,10 @@ for (const [nodeStatus, changed, publish, writes] of [
       assert.equal(result.nodeId, "3");
       assert.equal(result.language, "en");
       assert.equal(result.pages.length, expected.length ? 1 : 0);
-      if (!changed && expected.length) assert.deepEqual(JSON.parse(result.pages[0].content).excerpts, []);
+      if (!changed && expected.length) assert.deepEqual(
+        JSON.parse(result.pages[0].content).excerpts.map(({ region, published, proposed }) => [region, published, proposed]),
+        [["title", "", "Old"], ["body", "", "Old"], ["field_note", "", "Old"]],
+        "a draft that only goes public is filed with its whole text");
       if (refused) return;
       const changes = changed ? [{ field: "title", before: "Old", after: "New" }] : [];
       for (const id of ["emit_output", "end"]) {

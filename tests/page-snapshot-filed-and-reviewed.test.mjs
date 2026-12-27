@@ -308,12 +308,12 @@ test("S3 the composer proposes fields and explicit publication only", () => {
   assert.match(node.data.system, /Apply only what the findings ask for/);
 });
 
-function form(proposedFields, read = {}) {
+function form(proposedFields, read = {}, publish = false) {
   const sources = {
     start: { nodeId: "007", instanceId: "site" },
     read_node: { title: "Title", body: "Old", fieldValues: [], missingFields: [], nodeStatus: "draft",
       error: { code: "" }, address: "https://example.org/node/7", ...read },
-    compose_change: { proposedFields },
+    compose_change: { proposedFields, publish },
   };
   const proposal_check = extract(renderWrap(inputsFor("proposal_check_wrap", sources)));
   const { pages } = inputsFor("file_page", { ...sources, proposal_check });
@@ -483,4 +483,40 @@ test("two regions share the limit of 200 excerpts and keep the last words", () =
   assert.equal(raw.excerpts[0].region, "title");
   assert.deepEqual(raw.excerpts.slice(1).map(e => e.position), Array.from({ length: 199 }, (_, i) => i));
   assert.equal(raw.excerpts.at(-1).proposed, "Word198 Word199 Word200 Word201 Word202 Word203 Word204");
+});
+
+test("a draft that goes public without a text change is filed with its whole text", () => {
+  const { raw, parsed, proposal_check } = form([], {
+    title: "Opening hours",
+    body: "<h2>Hours</h2><p>Monday to <b>Friday</b></p><p><img src='/a.png' alt='Door'></p><ul><li>Saturday: closed</li></ul>",
+    fieldValues: [{ field: "field_note", value: "Ring twice" }, { field: "field_empty", value: "" }],
+  }, true);
+  assert.equal(proposal_check.writeStep, "publish");
+  assert.deepEqual(proposal_check.changes, [], "the run still reports no text change");
+  assert.deepEqual(raw.excerpts, [
+    { region: "title", position: 0, kind: "heading", level: 1, published: "", proposed: "Opening hours" },
+    { region: "body", position: 0, kind: "heading", level: 2, published: "", proposed: "Hours" },
+    { region: "body", position: 1, kind: "paragraph", level: null, published: "", proposed: "Monday to Friday" },
+    { region: "body", position: 3, kind: "list-item", level: null, published: "", proposed: "Saturday: closed" },
+    { region: "field_note", position: 0, kind: "paragraph", level: null, published: "", proposed: "Ring twice" },
+  ], "every text of the draft, and no passage without words");
+  assert.equal(parsed.page.excerpts.length, 5);
+});
+
+test("a changed draft that also goes public is filed with its changes only", () => {
+  const { raw } = form([{ field: "body", value: "<p>Keep</p><p>New</p>" }], { body: "<p>Keep</p><p>Old</p>" }, true);
+  assert.deepEqual(raw.excerpts, [
+    { region: "body", position: 1, kind: "paragraph", level: null, published: "Old", proposed: "New" },
+  ]);
+});
+
+test("a draft whose body was not read does not go public", () => {
+  const answer = extract(renderWrap(inputsFor("proposal_check_wrap", {
+    start: { nodeId: "7", instanceId: "site" },
+    read_node: { title: "Title", body: "", fieldValues: [], missingFields: ["body"], nodeStatus: "draft", error: { code: "" }, address: "" },
+    compose_change: { proposedFields: [], publish: true },
+  })));
+  assert.equal(answer.verdict, "refused");
+  assert.equal(answer.refusal, "The page could not be read, so no edit can be saved.");
+  assert.deepEqual(answer.pages, []);
 });
