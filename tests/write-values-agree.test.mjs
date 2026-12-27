@@ -212,6 +212,12 @@ for (const [key, label, patch, expected] of cases) {
     const newTitle = expected.fields.find(({ field }) => field === "title")?.value;
     assert.equal(result.pages[0].title, newTitle ?? (input.title.trim() ? input.title : result.nodeId));
     const url = typeof input.address === "string" && input.address ? input.address : null;
+    // The filed page holds exactly what each saving step hands to the site.
+    const { cinatraCall } = JSON.parse(result.pages[0].content);
+    for (const step of ["update_page", "save_draft_revision", "publish_page"]) {
+      const { agent_run_id, ...call } = inputsFor(step, sources);
+      for (const [name, value] of Object.entries(call)) assert.deepEqual(cinatraCall[name], value, `${step} ${name}`);
+    }
     assert.deepEqual(JSON.parse(result.pages[0].content).page,
       { title: input.title.trim() ? input.title : result.nodeId, address: url, cmsAddress: url && url + "/edit" });
   });

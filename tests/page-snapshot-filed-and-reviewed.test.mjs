@@ -319,7 +319,7 @@ function form(proposedFields, read = {}, publish = false) {
   const { pages } = inputsFor("file_page", { ...sources, proposal_check });
   assert.equal(pages.length, 1);
   const raw = JSON.parse(pages[0].content);
-  assert.deepEqual(Object.keys(raw).sort(), ["cinatraCmsPage", "excerpts", "page", "system"]);
+  assert.deepEqual(Object.keys(raw).sort(), ["cinatraCall", "cinatraCmsPage", "excerpts", "page", "system"]);
   assert.deepEqual(Object.keys(raw.page).sort(), ["address", "cmsAddress", "title"]);
   const newTitle = proposedFields.find(({ field }) => field === "title")?.value;
   assert.equal(pages[0].title, newTitle ?? raw.page.title);
@@ -358,6 +358,7 @@ test("S4 the filing step files the page form as the display's type, and the pack
   assert.equal(input.objectTypeId, PAGE_TYPE);
   assert.equal(input.declaredMime, "application/json");
   assert.equal(input.node_id, "file_page");
+  assert.equal(node.metadata.cinatra.rewriteStep, "compose_change", "the step whose model wrote the change");
   assert.equal(input.node_id, node.id, "the filing step names its own id");
   assert.equal(input.memberTitleField, "title");
   assert.equal(input.memberContentField, "content");
