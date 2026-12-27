@@ -208,6 +208,9 @@ for (const [key, label, patch, expected] of cases) {
     assert.equal(result.nodeId, nodeId.replace(/^0+/, ""));
     assert.equal(result.instanceId, instanceId);
     assert.equal(result.pages.length, 1);
+    // The review names the page as it will be: a changed title is the new one.
+    const newTitle = expected.fields.find(({ field }) => field === "title")?.value;
+    assert.equal(result.pages[0].title, newTitle ?? (input.title.trim() ? input.title : result.nodeId));
     const url = typeof input.address === "string" && input.address ? input.address : null;
     assert.deepEqual(JSON.parse(result.pages[0].content).page,
       { title: input.title.trim() ? input.title : result.nodeId, address: url, cmsAddress: url && url + "/edit" });

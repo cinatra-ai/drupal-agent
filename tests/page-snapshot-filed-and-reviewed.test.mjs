@@ -321,7 +321,8 @@ function form(proposedFields, read = {}) {
   const raw = JSON.parse(pages[0].content);
   assert.deepEqual(Object.keys(raw).sort(), ["cinatraCmsPage", "excerpts", "page", "system"]);
   assert.deepEqual(Object.keys(raw.page).sort(), ["address", "cmsAddress", "title"]);
-  assert.equal(pages[0].title, raw.page.title);
+  const newTitle = proposedFields.find(({ field }) => field === "title")?.value;
+  assert.equal(pages[0].title, newTitle ?? raw.page.title);
   const parsed = parseCmsPage(pages[0].content);
   assert.equal(parsed.ok, true);
   assert.equal(parsed.page.system, "drupal");
