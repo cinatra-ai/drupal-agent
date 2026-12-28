@@ -572,14 +572,14 @@ const assertNotPublished = (answer, refusal = "The page could not be read, so no
 test("a draft without any word does not go public, because there is nothing to show", () => {
   assertNotPublished(publishing({ title: "", body: "", fieldValues: [{ field: "field_note", value: " " }] }));
   const picture = { title: "", body: "<p><img src='/a.png' alt='Door'></p>" };
-  assertNotPublished(publishing(picture), "This page holds a picture in its text, so the agent did not publish it.");
-  assertNotPublished(publishing({ title: "", body: "<p> </p>" }), "This page holds an empty paragraph, heading or list item in its text, so the agent did not publish it.");
+  assertNotPublished(publishing(picture), "This page holds a picture in its text. The agent did not publish it. Nothing was saved.");
+  assertNotPublished(publishing({ title: "", body: "<p> </p>" }), "This page holds an empty paragraph, heading or list item in its text. The agent did not publish it. Nothing was saved.");
   assert.equal(publishing({ title: "", body: "<p>Word</p>" }).writeStep, "publish");
   // The draft as it becomes counts.
   assertNotPublished(publishing(picture, [{ field: "body", value: picture.body + "<p>Word</p>" }]),
-    "The changed text would hold a picture, so the agent did not save it.");
+    "The changed text would hold a picture, so nothing was saved.");
   assertNotPublished(publishing(picture, [{ field: "body", value: "<p>Word</p>" }]),
-    "This page holds a picture in its text, so the agent did not change it.");
+    "This page holds a picture in its text. The agent changes only plain text, so nothing was saved.");
 });
 
 test("a draft with more fields than excerpts does not go public", () => {

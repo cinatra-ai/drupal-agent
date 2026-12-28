@@ -365,9 +365,9 @@ test("only a write that states its success is a saved page, and the site's sente
   assert.equal(path.includes("emit_output"), false);
 });
 
-const HIDDEN = "This change contains something that cannot be shown for review, so it was not saved.";
-const page = (what, done = "change") => `This page holds ${what} in its text, so the agent did not ${done} it.`;
-const text = (what) => `The changed text would hold ${what}, so the agent did not save it.`;
+const HIDDEN = "This change contains something that cannot be shown for review, so nothing was saved.";
+const page = (what, done = "change") => `This page holds ${what} in its text. ${done === "publish" ? "The agent did not publish it. Nothing was saved." : "The agent changes only plain text, so nothing was saved."}`;
+const text = (what) => `The changed text would hold ${what}, so nothing was saved.`;
 const rows = (result) => JSON.parse(result.pages[0].content).excerpts.map(e => [e.kind, e.published, e.proposed]);
 /** The check's answer for a page with the body `before` and a proposed body `after`; null: no change is proposed. */
 const bodyChange = (before, after, patch = {}) => extract(renderWrap(withBinding({ ...base, body: before,
@@ -588,24 +588,69 @@ test("a body change without a difference in words is refused, also in a draft", 
   ]) for (const patch of [{}, DRAFT, PUBLISH]) refused(bodyChange(before, after, patch), refusal, before + after);
 });
 
-test("a draft can hold more than words, but only its words change", () => {
-  const rest = "<!-- <p>(y)</p> --><p>Read <a href='/a'>the plan</a>.</p><ol><li>One &amp; two</li></ol><p><img src='/a.png'></p>";
-  const saved = bodyChange(`<p>A</p>${rest}<p>B</p>`, `<p>C</p>\n${rest}\n<p>B</p><p>D</p>`, DRAFT);
+test("a draft can hold more than words, but only its plain paragraphs, headings and items change", () => {
+  const rest = "<p>Read <a href='/a'>the plan</a>.</p>\n<ol><li>One &amp; two</li></ol>\n<p><img src='/a.png'></p>\n";
+  const saved = bodyChange(`<p>A</p>\n${rest}<p>B</p>`, `<p>C</p>\n${rest}<p>B</p>\n<p>D</p>`, DRAFT);
   assert.equal(saved.writeStep, "update");
   assert.deepEqual(rows(saved), [["paragraph", "A", "C"], ["paragraph", "", "D"]]);
-  assert.deepEqual(rows(bodyChange("<p>A</p>B", "<p>A</p>C", DRAFT)), [["paragraph", "B", "C"]]);
-  refused(bodyChange("<p>A</p>", "<p>A</p>B", DRAFT), text("words outside a paragraph"));
+  for (const part of ["<a href=\"/a\" class='b' target=_blank>x</a>", "<img src='/a' alt />", "<table><tr><td>x</td></tr></table>", "<hr>", "<div class='b'>x</div>",
+    "<drupal-media data-id='1'></drupal-media>", "<p class='b'>x</p>", "<ul class='b'><li>x</li></ul>", "<P>x</P>", "x"]) {
+    assert.deepEqual(rows(bodyChange(`<p>A</p>${part}`, `<p>C</p>${part}`, DRAFT)), [["paragraph", "A", "C"]], part);
+  }
   for (const [label, after, refusal] of [
-    ["another link", `<p>C</p>${rest.replace("/a'", "/b'")}`, only("a comment")],
-    ["words beside a link", `<p>C</p>${rest.replace("Read", "See")}`, only("a comment")],
-    ["words after a link", `<p>C</p>${rest.replace("</a>.", "</a> now.")}`, only("a comment")],
-    ["another picture", `<p>C</p>${rest}<p><img src='/b.png'></p>`, only("a comment")],
+    ["another link", `<p>C</p>${rest.replace("/a'", "/b'")}`, only("a link")],
+    ["words beside a link", `<p>C</p>${rest.replace("Read", "See")}`, only("a link")],
+    ["words after a link", `<p>C</p>${rest.replace("</a>.", "</a> now.")}`, only("a link")],
+    ["white space before a link", `<p>C</p>${rest.replace("Read ", "Read")}`, only("a link")],
+    ["white space after a link", `<p>C</p>${rest.replace("</a>.", "</a> .")}`, only("a link")],
+    ["white space after a part", `<p>C</p>${rest.replace("</p>\n<ol>", "</p><ol>")}`, only("a link")],
+    ["another picture", `<p>C</p>${rest}<p><img src='/b.png'></p>`, only("a link")],
     ["a table", `<p>C</p>${rest}<table></table>`, text("a table")],
     ["a sign", `<p>C</p>${rest.replace("&amp;", "&")}`, text("an ampersand")],
-    ["a picture that goes", `<p>C</p>${rest.replace("<p><img src='/a.png'></p>", "")}`, only("a comment")],
-    ["words in a comment", `<p>C</p>${rest.replace("(y)", "(z)")}`, only("a comment")],
-    ["a list that goes", `<p>C</p>${rest}<ul><li>x</li></ul>`, only("a comment")],
+    ["a picture that goes", `<p>C</p>${rest.replace("<p><img src='/a.png'></p>", "")}`, only("a link")],
+    ["a list that goes", `<p>C</p>${rest}<ul><li>x</li></ul>`, only("a link")],
+    ["new words outside a paragraph", `<p>C</p>${rest}x`, only("a link")],
   ]) refused(bodyChange(`<p>A</p>${rest}`, after, DRAFT), refusal, label);
+  // A new part finds its place beside a plain one, on a line of its own.
+  const lines = "<p>A</p>\n<p><a href='/a'>x</a></p>\n<ul>\n<li>B</li>\n</ul>\n";
+  assert.deepEqual(rows(bodyChange(lines, lines.replace("<p>A</p>\n", "<p>N</p>\n\n<p>A</p>\n<p>M</p>\n").replace("<li>B</li>\n", "<li>B</li>\n<li>C</li>\n"), DRAFT)),
+    [["paragraph", "", "N"], ["paragraph", "", "M"], ["list-item", "", "C"]]);
+  // Words outside a paragraph stay, white space included.
+  for (const [before, after] of [["<p>A</p>B", "<p>A</p>C"], ["B <a href='/a'>x</a><p>A</p>", "B<a href='/a'>x</a><p>C</p>"], ["B <a href='/a'>x</a>", "C <a href='/a'>x</a>"],
+    ["<p>A</p> <a href='/a'>x</a>", "<p>C</p><a href='/a'>x</a>"], ["<p>A</p><a href='/a'>x</a>", "<p>C</p> <a href='/a'>x</a>"],
+    ["<p>A</p><p>a &amp; b</p> <img src='/a'>", "<p>C</p><p>a &amp; b</p><img src='/a'>"], ["<p>A</p><p><b>b</b></p> <img src='/a'>", "<p>C</p><p><b>b</b></p><img src='/a'>"],
+    [" <a href='/a'>x</a><p>A</p>", "<a href='/a'>x</a><p>C</p>"], ["<a href='/a'>x</a><p>A</p><ul><li>b</li></ul> ", "<a href='/a'>x</a><p>C</p><ul><li>b</li></ul>"],
+    ["<a href='/a'>x</a><ul> <li>A</li></ul>", "<a href='/a'>x</a><ul><li>C</li></ul>"]]) {
+    const result = bodyChange(before, after, DRAFT);
+    assert.equal(result.verdict, "refused", before);
+    assert.match(result.refusal, /can only change the words of its plain parts/, before);
+  }
+  refused(bodyChange("<p>A</p>", "<p>A</p>B", DRAFT), text("words outside a paragraph"));
+});
+
+test("a draft with a part in which a paragraph can be mere text does not change", () => {
+  for (const [what, part] of [
+    ["a script", "<script>x('<p>Old</p>')</script>"], ["a script", "<SCRIPT>x('<p>Old</p>')</SCRIPT>"], ["a script", "<script>x('"],
+    ["a style", "<style>/*<p>Old</p>*/</style>"], ["a comment", "<!-- <p>Old</p> -->"], ["a comment", "<!--><p>Old</p>-->"], ["a comment", "<!-- note -->"],
+    ["embedded media", "<iframe><p>Old</p></iframe>"], ["embedded media", "<video><p>Old</p></video>"],
+    ...["textarea", "title", "template", "noscript", "noembed", "noframes", "xmp", "plaintext", "select", "object", "svg", "math", "custom-box"]
+      .map(tag => ["an element that the review cannot show", `<${tag}><p>Old</p></${tag}>`]),
+    ["an element that the review cannot show", "<![CDATA[<p>Old</p>]]>"], ["an element that the review cannot show", "<?x <p>Old</p> ?>"],
+    ["an element that the review cannot show", "</ <p>Old</p>>"], ["an element that the review cannot show", "1 < 2 <p>Old</p>"],
+    ["a link", "<a title='<p>Old</p>'>x</a>"], ["a link", "<a title=\"<p>Old</p>\">x</a>"], ["a link", "<a x=a\"b y=\"c\" z=\"><p>Old</p>\">x</a>"],
+    ["a link", "<a x='\"' y=\"'><p>Old</p>\">x</a>"], ["a picture", "<img alt=\"a > <p>Old</p>\">"], ["a link", "<a\u00a0title=x><p>Old</p></a>"], ["a link", "<a <p>Old</p>"],
+  ]) {
+    const before = `<p>Old</p>${part}<p>Old</p>`;
+    // Only the paragraph beside it, only the text in it, and both.
+    for (const after of [`<p>New</p>${part}<p>Old</p>`, `<p>Old</p>${part.replace("Old", "New")}<p>New</p>`, before.replaceAll("Old", "New")]) {
+      refused(bodyChange(before, after, DRAFT), page(what), part);
+    }
+    // A title in the same edit is not saved either, and the sentence says so.
+    const both = [title, { field: "body", value: `<p>New</p>${part}<p>Old</p>` }];
+    refused(bodyChange(before, null, { ...DRAFT, proposedFields: both }), page(what), part);
+    // Its title alone can change: the text stays.
+    assert.equal(bodyChange(before, null, { ...DRAFT, proposedFields: [title] }).writeStep, "update", part);
+  }
 });
 
 test("a part that only moves into or out of a quote in a draft is refused, because the review would show nothing", () => {
@@ -623,8 +668,16 @@ test("a page with a summary, which the review does not show, does not go public"
   const note = summary("Hidden", "field_text");
   refused(extract(renderWrap({ ...note, pageFields: { ...note.pageFields, field_text: "Text" }, proposedFields: [] })), page("a summary", "publish"));
   // The stored parts of every field that is shown were read.
-  for (const storedFields of [{}, null, "x", { title: good.storedFields.title }, { ...good.storedFields, body: "x" }]) {
-    assert.equal(extract(renderWrap({ ...good, storedFields, proposedFields: [] })).refusal, read.refusal);
+  for (const proposedFields of [[], [title], [{ field: "body", value: "<p>New</p>" }]]) {
+    for (const parts of ["x", null, [], [null], ["x"], [["x"]]]) for (const field of ["title", "body"]) {
+      assert.equal(extract(renderWrap({ ...good, storedFields: { ...good.storedFields, [field]: parts }, proposedFields })).refusal, read.refusal);
+    }
+    for (const storedFields of [{}, null, "x", { title: good.storedFields.title }]) assert.equal(extract(renderWrap({ ...good, storedFields, proposedFields })).refusal, read.refusal);
+  }
+  // A field without text has no parts.
+  for (const none of ["", null, []]) {
+    const bare = { ...good, pageFields: { ...good.pageFields, field_text: none }, storedFields: { ...good.storedFields, field_text: [] }, proposedFields: [] };
+    assert.equal(extract(renderWrap(bare)).verdict, "write");
   }
   // A page that is public already, or stays a draft, is not published by this change.
   for (const nodeStatus of ["published", "draft"]) {
