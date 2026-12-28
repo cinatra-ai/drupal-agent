@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { oas, parts, inputsFor, renderWrap, extract, nextNode, renderMessage } from "./flow-helpers.mjs";
+import { oas, parts, inputsFor, renderWrap, extract, nextNode, renderMessage, itemsOf } from "./flow-helpers.mjs";
 
 const { proposal_check: check, proposal_check_wrap: wrap } = parts;
 const title = { field: "title", value: "New" };
@@ -15,18 +15,21 @@ const base = {
   title: "Old", body: "Old", fieldValues: [old], proposedFields: [title], missingFields: [],
 };
 
+/** A page that holds `fields`, as the check gets it. */
+const held = (fields) => ({ pageFields: fields, storedFields: itemsOf(fields) });
 /** What the read of the binding answers for the page of `input`. */
 function readBinding({ nodeId, instanceId, nodeLanguage, nodeStatus, title, body, fieldValues }) {
+  const fields = { title, body, ...Object.fromEntries((Array.isArray(fieldValues) ? fieldValues : []).filter(Boolean).map(f => [f.field, f.value])) };
   return JSON.parse(JSON.stringify({
     binding: { instanceId, target: address, nid: Number(nodeId), language: nodeLanguage, published: nodeStatus === "published",
       expected_default_revision_id: 10, expected_latest_revision_id: 10, expected_changed: 1700000000,
       workflow_fingerprint: "a".repeat(64), preimage_fingerprint: "c".repeat(64) },
-    fields: { title, body, ...Object.fromEntries((Array.isArray(fieldValues) ? fieldValues : []).filter(Boolean).map(f => [f.field, f.value])) },
+    fields, stored_fields: itemsOf(fields),
   }));
 }
 const withBinding = (input) => {
-  const { binding, fields } = readBinding(input);
-  return { ...input, binding, pageFields: fields };
+  const { binding, fields, stored_fields } = readBinding(input);
+  return { ...input, binding, pageFields: fields, storedFields: stored_fields };
 };
 
 function accepts(fields) {
@@ -307,15 +310,15 @@ test("a draft that goes public is reviewed with every stored field that has text
     field_empty: [], field_image: [{ target_id: 5, alt: "Door" }], promote: "1", sticky: "0" };
   const shown = (result) => JSON.parse(result.pages[0].content).excerpts.map(e => [e.region, e.published, e.proposed]);
   const rest = [["body", "", "Stored"], ["field_count", "", "3"], ["field_lines", "", "One Two"], ["field_note", "", "Confidential"]];
-  const unchanged = extract(renderWrap({ ...good, body: "", missingFields: ["body"], proposedFields: [], pageFields: stored }));
+  const unchanged = extract(renderWrap({ ...good, body: "", missingFields: ["body"], proposedFields: [], ...held(stored) }));
   assert.equal(unchanged.writeStep, "publish");
   assert.deepEqual(shown(unchanged), [["title", "", "Old"], ...rest]);
-  const changed = extract(renderWrap({ ...good, proposedFields: [title], pageFields: stored }));
+  const changed = extract(renderWrap({ ...good, proposedFields: [title], ...held(stored) }));
   assert.equal(changed.writeStep, "public");
   assert.deepEqual(shown(changed), [["title", "", "New"], ...rest]);
   for (const pageFields of [{}, { body: "Stored" }]) {
     for (const proposedFields of [[], [title]]) {
-      assert.equal(extract(renderWrap({ ...good, proposedFields, pageFields })).refusal, read.refusal);
+      assert.equal(extract(renderWrap({ ...good, proposedFields, ...held(pageFields) })).refusal, read.refusal);
     }
   }
 });
@@ -378,7 +381,7 @@ const refused = (result, refusal, label) => {
 };
 
 // What a public text may not hold, because the review shows only words: the body, and what the refusal calls it.
-const LIST = "a list or a quote of an unusual form";
+const LIST = "a list or a quote of an unusual form", EMPTY = "an empty paragraph, heading or list item";
 const NOT_WORDS = [
   ["a link", "<p>Read <a href='/a'>the plan</a>.</p>"],
   ["a link", "<p>A</p><a href='/a'><p>B</p></a>"],
@@ -403,7 +406,7 @@ const NOT_WORDS = [
   ["an element that the review cannot show", "<p>A <kbd>b</kbd></p>"],
   ["formatted words", "<p>A <strong class='x'>b</strong></p>"],
   ["formatted words", "<p><span><span>A</span>B</span></p>"],
-  ["words outside a paragraph", "Use the <code> element"],
+  ["formatted words", "Use the <code> element"],
   ["a comment", "<!-- note --><p>A</p>"],
   ["a comment", "<p>A</p><!-- <p>y</p> -->"],
   ["a paragraph of an unusual form", "<p class='wide'>A</p>"],
@@ -441,15 +444,18 @@ const NOT_WORDS = [
   ["a character that is written as a code", "<p>A</p><p>&nbsp;</p>"],
   ["a character that is written as a code", "<p>A</p>&#128;<p>B</p>"],
   ["a character that is written as a code", "A &amp; B"],
-  ["a character that is written as a code", "A & B"],
-  ["an empty paragraph", "<p>A</p><p></p>"],
-  ["an empty paragraph", "<ul><li>A</li><li> </li></ul>"],
+  ["an ampersand", "A & B"],
+  ["an ampersand", "<p>Q&A</p>"],
+  [EMPTY, "<p>A</p><p></p>"],
+  [EMPTY, "<h2></h2><p>A</p>"],
+  [EMPTY, "<ul><li>A</li><li> </li></ul>"],
   ["an invisible character", "<p>A</p><p>\u200b</p>"],
   ["an invisible character", "<p>\u200b</p>"],
   ...["\u00a0", "\u200d", "\u00ad", "\u202e", "\u2003", "\u3164", "\u2800", "\ufeff", "\u0080", "\u0007", "\ufe0f"].map(sign => ["an invisible character", `<p>A${sign}B</p>`]),
   ["an invisible character", "A\u200bB"],
   ["a line break", "One\ntwo"],
-  ["a line break", "One  two"],
+  ["unusual white space", "One  two"],
+  ["unusual white space", " One"],
 ];
 const PLAIN = "<h2>Old heading</h2>\n<p>Old words</p>\n<ul>\n<li>Old item</li>\n</ul>\n";
 
@@ -480,10 +486,10 @@ test("each change that an earlier review of this check found is refused or shown
   ]) refused(bodyChange(before, after), refusal, label);
   // A field that the model left out is in the review as it is stored, with every tag.
   const good = withBinding({ ...base, ...PUBLISH, fieldValues: [], proposedFields: [], title: "" });
-  const shown = extract(renderWrap({ ...good, pageFields: { title: "", body: "<p>A</p>", field_note: "Contact <support>", field_other: "<support>" } }));
+  const shown = extract(renderWrap({ ...good, ...held({ title: "", body: "<p>A</p>", field_note: "Contact <support>", field_other: "<support>" }) }));
   assert.deepEqual(rows(shown), [["paragraph", "", "A"], ["paragraph", "", "Contact <support>"], ["paragraph", "", "<support>"]]);
   // A draft without a title and with an invisible sign only.
-  refused(extract(renderWrap({ ...good, pageFields: { title: "", body: "<p>\u200b</p>" } })), page("an invisible character", "publish"));
+  refused(extract(renderWrap({ ...good, ...held({ title: "", body: "<p>\u200b</p>" }) })), page("an invisible character", "publish"));
 });
 
 test("a public change between texts of plain words is shown word for word", () => {
@@ -536,10 +542,10 @@ test("on a page with formatted words, a quote or a numbered list, plain parts ar
 
 test("on such a page nothing else changes when it is public or goes public", () => {
   for (const [label, after, refusal] of [
-    ["other words beside bold ones", RICH.replace(" one, or", " two, or"), text("formatted words")],
-    ["another bold word", RICH.replace("<strong>this</strong> one", "this <strong>one</strong>"), text("formatted words")],
+    ["other words beside bold ones", RICH.replace(" one, or", " two, or"), only("formatted words")],
+    ["another bold word", RICH.replace("<strong>this</strong> one", "this <strong>one</strong>"), only("formatted words")],
     ["bold that goes", RICH.replace(BOLD, "<p>Try this one, or that.</p>"), only("formatted words")],
-    ["new bold", RICH.replace("<p>Last</p>", "<p><b>Last</b></p>"), text("formatted words")],
+    ["new bold", RICH.replace("<p>Last</p>", "<p><b>Last</b></p>"), only("formatted words")],
     ["a new paragraph", RICH + "<p>New</p>", only("formatted words")],
     ["a paragraph that goes", RICH.replace("<p>First</p>", ""), only("formatted words")],
     ["a paragraph that leaves a quote", RICH.replace("<blockquote><p>Quoted</p></blockquote>", "<p>Quoted</p>"), only("formatted words")],
@@ -549,14 +555,13 @@ test("on such a page nothing else changes when it is public or goes public", () 
     ["a new quote", RICH + "<blockquote><p>New</p></blockquote>", only("formatted words")],
   ]) {
     refused(bodyChange(RICH, after), refusal, label);
-    if (after.includes("<strong>")) refused(bodyChange(RICH, after, PUBLISH), refusal, label);
+    refused(bodyChange(RICH, after, PUBLISH), refusal, label);
   }
   for (const [what, body] of [["formatted words", "<p><i>A</i></p>"], ["a quote", "<blockquote>A</blockquote>"], ["a numbered list", "<ol><li>A</li></ol>"]]) {
     for (const patch of [{}, DRAFT, PUBLISH]) refused(bodyChange("<p>B</p>", "<p>B</p>" + body, patch), text(what), what);
     refused(bodyChange(body, body + "<p>B</p>"), only(what), what);
     refused(bodyChange(body, "<p>B</p>"), only(what), what);
-    // A draft that goes public without it shows every word that it then has.
-    assert.deepEqual(rows(bodyChange(body, "<p>B</p>", PUBLISH)).slice(1, 2), [["paragraph", "", "B"]], what);
+    refused(bodyChange(body, "<p>B</p>", PUBLISH), only(what), what);
     // A draft that stays a draft can get another plain part.
     assert.deepEqual(rows(bodyChange(body, body + "<p>B</p>", DRAFT)), [["paragraph", "", "B"]], what);
     refused(bodyChange(body, "<p>B</p>", DRAFT), only(what), what);
@@ -569,7 +574,8 @@ test("a body change without a difference in words is refused, also in a draft", 
     ["<p>A B</p>", "<p> A\nB </p>", HIDDEN],
     ["A", "<p>A</p>", page("words outside a paragraph")],
     ["<p>A</p>", "A", text("words outside a paragraph")],
-  ]) for (const patch of [{}, DRAFT]) refused(bodyChange(before, after, patch), refusal, before + after);
+    ["Hello", "<p>Hello new</p>", page("words outside a paragraph")],
+  ]) for (const patch of [{}, DRAFT, PUBLISH]) refused(bodyChange(before, after, patch), refusal, before + after);
 });
 
 test("a draft can hold more than words, but only its words change", () => {
@@ -578,13 +584,40 @@ test("a draft can hold more than words, but only its words change", () => {
   assert.equal(saved.writeStep, "update");
   assert.deepEqual(rows(saved), [["paragraph", "A", "C"], ["paragraph", "", "D"]]);
   for (const [label, after, refusal] of [
-    ["another link", `<p>C</p>${rest.replace("/a'", "/b'")}`, text("a link")],
-    ["a new picture", `<p>C</p>${rest}<p><img src='/b.png'></p>`, text("a picture")],
-    ["a sign", `<p>C</p>${rest.replace("&amp;", "&")}`, text("a character that is written as a code")],
+    ["another link", `<p>C</p>${rest.replace("/a'", "/b'")}`, only("a comment")],
+    ["words beside a link", `<p>C</p>${rest.replace("Read", "See")}`, only("a comment")],
+    ["words after a link", `<p>C</p>${rest.replace("</a>.", "</a> now.")}`, only("a comment")],
+    ["another picture", `<p>C</p>${rest}<p><img src='/b.png'></p>`, only("a comment")],
+    ["a table", `<p>C</p>${rest}<table></table>`, text("a table")],
+    ["a sign", `<p>C</p>${rest.replace("&amp;", "&")}`, text("an ampersand")],
     ["a picture that goes", `<p>C</p>${rest.replace("<p><img src='/a.png'></p>", "")}`, only("a comment")],
-    ["words in a comment", `<p>C</p>${rest.replace("(y)", "(z)")}`, text("a comment")],
+    ["words in a comment", `<p>C</p>${rest.replace("(y)", "(z)")}`, only("a comment")],
     ["a list that goes", `<p>C</p>${rest}<ul><li>x</li></ul>`, only("a comment")],
   ]) refused(bodyChange(`<p>A</p>${rest}`, after, DRAFT), refusal, label);
+});
+
+test("a part that only moves into or out of a quote in a draft is refused, because the review would show nothing", () => {
+  const apart = "<p>A</p><blockquote><p>B</p></blockquote>", inside = "<blockquote><p>A</p><p>B</p></blockquote>";
+  for (const [before, after] of [[apart, inside], [inside, apart]]) refused(bodyChange(before, after, DRAFT), HIDDEN, before);
+});
+
+test("a page with a summary, which the review does not show, does not go public", () => {
+  const good = withBinding({ ...base, ...PUBLISH, body: "<p>Old</p>", fieldValues: [] });
+  const summary = (text, field = "body") => ({ ...good, storedFields: { ...good.storedFields, [field]: [{ value: "<p>Old</p>", summary: text, format: "basic_html" }] } });
+  for (const proposedFields of [[], [title], [{ field: "body", value: "<p>New</p>" }]]) {
+    refused(extract(renderWrap({ ...summary("Hidden"), proposedFields })), page("a summary", "publish"));
+    for (const none of ["", " \n"]) assert.equal(extract(renderWrap({ ...summary(none), proposedFields })).verdict, "write");
+  }
+  const note = summary("Hidden", "field_text");
+  refused(extract(renderWrap({ ...note, pageFields: { ...note.pageFields, field_text: "Text" }, proposedFields: [] })), page("a summary", "publish"));
+  // The stored parts of every field that is shown were read.
+  for (const storedFields of [{}, null, "x", { title: good.storedFields.title }, { ...good.storedFields, body: "x" }]) {
+    assert.equal(extract(renderWrap({ ...good, storedFields, proposedFields: [] })).refusal, read.refusal);
+  }
+  // A page that is public already, or stays a draft, is not published by this change.
+  for (const nodeStatus of ["published", "draft"]) {
+    assert.equal(extract(renderWrap({ ...withBinding({ ...base, nodeStatus }), storedFields: summary("Hidden").storedFields })).verdict, "write");
+  }
 });
 
 test("the title and every other field are reviewed exactly as they are stored, without anything taken out", () => {

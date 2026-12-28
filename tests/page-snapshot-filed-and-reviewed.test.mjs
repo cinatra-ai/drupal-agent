@@ -1,4 +1,4 @@
-import { extract, renderWrap, inputsFor } from "./flow-helpers.mjs";
+import { extract, renderWrap, inputsFor, itemsOf } from "./flow-helpers.mjs";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -315,10 +315,13 @@ test("S3 the composer proposes fields and explicit publication only", () => {
 });
 
 /** What the read of the binding answers for the page that `read` describes. */
-const bound = ({ title, body, fieldValues, nodeStatus }) => ({
-  binding: { instanceId: "site", nid: 7, language: "en", published: nodeStatus === "published" },
-  fields: { title, body, ...Object.fromEntries(fieldValues.map(f => [f.field, f.value])) },
-});
+const bound = ({ title, body, fieldValues, nodeStatus }) => {
+  const fields = { title, body, ...Object.fromEntries(fieldValues.map(f => [f.field, f.value])) };
+  return {
+    binding: { instanceId: "site", nid: 7, language: "en", published: nodeStatus === "published" },
+    fields, stored_fields: itemsOf(fields),
+  };
+};
 
 function form(proposedFields, read = {}, publish = false) {
   const read_node = { title: "Title", body: "<p>Old</p>", fieldValues: [], missingFields: [], nodeStatus: "draft", nodeLanguage: "en",
@@ -570,12 +573,13 @@ test("a draft without any word does not go public, because there is nothing to s
   assertNotPublished(publishing({ title: "", body: "", fieldValues: [{ field: "field_note", value: " " }] }));
   const picture = { title: "", body: "<p><img src='/a.png' alt='Door'></p>" };
   assertNotPublished(publishing(picture), "This page holds a picture in its text, so the agent did not publish it.");
-  assertNotPublished(publishing({ title: "", body: "<p> </p>" }), "This page holds an empty paragraph in its text, so the agent did not publish it.");
+  assertNotPublished(publishing({ title: "", body: "<p> </p>" }), "This page holds an empty paragraph, heading or list item in its text, so the agent did not publish it.");
   assert.equal(publishing({ title: "", body: "<p>Word</p>" }).writeStep, "publish");
   // The draft as it becomes counts.
   assertNotPublished(publishing(picture, [{ field: "body", value: picture.body + "<p>Word</p>" }]),
     "The changed text would hold a picture, so the agent did not save it.");
-  assert.equal(publishing(picture, [{ field: "body", value: "<p>Word</p>" }]).writeStep, "public");
+  assertNotPublished(publishing(picture, [{ field: "body", value: "<p>Word</p>" }]),
+    "This page holds a picture in its text, so the agent did not change it.");
 });
 
 test("a draft with more fields than excerpts does not go public", () => {

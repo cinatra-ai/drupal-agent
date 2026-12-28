@@ -99,3 +99,7 @@ export function renderMessage(step, inputs) {
     .replace(/\{#[\s\S]*?#\}/g, "")
     .replace(/\{\{\s*([A-Za-z_][A-Za-z0-9_]*)\s*\|\s*tojson\s*\}\}/g, (_m, name) => JSON.stringify(inputs[name]));
 }
+
+/** Each field as the site stores it: a list of items, with the parts of its own that an item has. */
+export const itemsOf = (fields) => Object.fromEntries(Object.entries(fields).map(([name, value]) => [name,
+  Array.isArray(value) ? value : [name === "body" ? { value, summary: "", format: "basic_html" } : { value }]]));

@@ -77,7 +77,7 @@ test("the check uses the start IDs and the actual read", () => {
     read_binding: ["binding"],
   };
   assert.deepEqual(edgesInto("proposal_check_wrap"), Object.entries(sources)
-    .flatMap(([node, keys]) => keys.map(k => `${node}.${k}->${k}`)).concat("read_binding.fields->pageFields").sort());
+    .flatMap(([node, keys]) => keys.map(k => `${node}.${k}->${k}`)).concat("read_binding.fields->pageFields", "read_binding.stored_fields->storedFields").sort());
   assert.deepEqual(edgesInto("proposal_check"), ["proposal_check_wrap.output->text"]);
   assert.deepEqual(edgesInto("proposal_branch"), ["proposal_check.verdict->verdict"]);
   assert.deepEqual(edgesInto("write_branch"), ["proposal_check.writeStep->verdict"]);
