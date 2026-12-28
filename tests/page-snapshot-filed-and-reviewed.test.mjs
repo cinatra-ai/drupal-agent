@@ -594,22 +594,32 @@ test("a draft without any word does not go public, because there is nothing to s
   // The draft as it becomes counts: another picture brings no word, a first word does.
   const picture = { title: "", body: "<p><img src='/a.png' alt='Door'></p>" };
   assertNotPublished(publishing(picture, [{ field: "body", value: "<p><img src='/b.png' alt='Gate'></p>" }]));
-  assert.equal(publishing(picture, [{ field: "body", value: "<p>Word</p>" }]).publishAfter, "yes");
+  assert.equal(publishing(picture, [{ field: "body", value: picture.body + "<p>Word</p>" }]).publishAfter, "yes");
 });
 
-test("a draft does not go public with a new passage or picture that the review cannot show", () => {
+test("nothing goes public with a changed picture or a new empty passage, because the review cannot show it", () => {
   const read = { title: "Hours", body: "<p>Keep</p><p><img src='/a.png' alt='Door'></p><p>Old <img src='/c.png'></p>",
     fieldValues: [{ field: "field_note", value: "Note" }] };
   const body = (value) => [{ field: "body", value }];
+  const publicPage = (proposedFields) => extract(renderWrap(inputsFor("proposal_check_wrap", {
+    start: { nodeId: "7", instanceId: "site" },
+    read_node: { ...read, missingFields: [], nodeStatus: "published", nodeLanguage: "en", error: { code: "" }, address: "" },
+    read_binding: { binding: { instanceId: "site", nid: 7, language: "en", published: true }, fields: { title: read.title, body: read.body, field_note: "Note" } },
+    compose_change: { proposedFields, publish: false },
+  })));
   for (const change of [
     body("<p>Keep</p><p><img src='/b.png' alt='Gate'></p><p>Old <img src='/c.png'></p>"),
     body("<p>Keep</p><p><img src='/a.png' alt='Door'></p><p>Old <img src='/d.png'></p>"),
     body("<p>Keep</p><p>New</p><IMG src='/a>b.png'><p>Old</p>"),
     body("<p>Keep</p><p>New <drupal-media data-entity-uuid='1'></drupal-media></p>"),
-    body("<p>Keep</p><p><custom-box></custom-box></p>"),
+    body("<p>Keep</p><p>New <custom-box></custom-box></p>"),
+    body("<p>Keep</p><p></p>"),
+    body("<p>Keep</p><p>New</p>"),
+    body("<p>Keep</p><p><img src='/a.png' alt='Door'></p><p>Old <img src='/c.png'></p><p>New <img src='/c.png'></p>"),
     [{ field: "field_note", value: "Note <img src='/b.png'>" }],
   ]) {
     assertNotPublished(publishing(read, change));
+    assertNotPublished(publicPage(change));
     assert.equal(form(change, read, false).proposal_check.writeStep, "update", "the change itself can still be saved in the draft");
   }
   // A field that loses its last word would leave the review, also when only a picture of the draft stays in it.
@@ -620,12 +630,14 @@ test("a draft does not go public with a new passage or picture that the review c
     assertNotPublished(publishing(read, change), "A field cannot be emptied by this agent, so nothing was saved.");
     assert.equal(form(change, read, false).proposal_check.writeStep, "update", "the change itself can still be saved in the draft");
   }
-  // Pictures that the draft already holds, and one that goes, do not stop a change of words.
+  // The same pictures do not stop a change of words.
   for (const change of [
     body("<p>Keep</p><p><img src='/a.png' alt='Door'></p><p>New <img src='/c.png'></p>"),
-    body("<p>Keep</p><p>New</p>"),
     [{ field: "title", value: "New hours" }],
-  ]) assert.equal(publishing(read, change).publishAfter, "yes");
+  ]) {
+    assert.equal(publishing(read, change).publishAfter, "yes");
+    assert.equal(publicPage(change).writeStep, "public");
+  }
 });
 
 test("a draft with more fields than excerpts does not go public", () => {
