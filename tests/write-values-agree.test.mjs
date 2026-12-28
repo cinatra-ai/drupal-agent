@@ -300,17 +300,23 @@ test("a page is changed only from the state that was read with the binding", () 
   }
 });
 
-test("a draft goes public only when every value of the review is the stored one", () => {
-  const good = withBinding({ ...base, nodeStatus: "draft", publish: true });
-  for (const proposedFields of [[], [title]]) {
-    const answer = (pageFields) => extract(renderWrap({ ...good, proposedFields, pageFields: { ...good.pageFields, ...pageFields } }));
-    assert.equal(answer({}).writeStep, proposedFields.length ? "public" : "publish");
-    for (const pageFields of [{ body: "Saved meanwhile" }, { field_note: "Saved meanwhile" }, { field_note: [] }]) {
-      assert.equal(answer(pageFields).refusal, read.refusal);
+test("a draft that goes public is reviewed with every stored field that has text, also one the model left out", () => {
+  const good = withBinding({ ...base, nodeStatus: "draft", publish: true, fieldValues: [] });
+  const stored = { ...good.pageFields, body: "<p>Stored</p>", field_note: "Confidential", field_count: 3, field_lines: [{ value: "One" }, { value: "Two" }],
+    field_empty: [], field_image: [{ target_id: 5, alt: "Door" }], promote: "1", sticky: "0" };
+  const shown = (result) => JSON.parse(result.pages[0].content).excerpts.map(e => [e.region, e.published, e.proposed]);
+  const rest = [["body", "", "Stored"], ["field_count", "", "3"], ["field_lines", "", "One Two"], ["field_note", "", "Confidential"]];
+  const unchanged = extract(renderWrap({ ...good, body: "", missingFields: ["body"], proposedFields: [], pageFields: stored }));
+  assert.equal(unchanged.writeStep, "publish");
+  assert.deepEqual(shown(unchanged), [["title", "", "Old"], ...rest]);
+  const changed = extract(renderWrap({ ...good, proposedFields: [title], pageFields: stored }));
+  assert.equal(changed.writeStep, "public");
+  assert.deepEqual(shown(changed), [["title", "", "New"], ...rest]);
+  for (const pageFields of [{}, { body: "Stored" }]) {
+    for (const proposedFields of [[], [title]]) {
+      assert.equal(extract(renderWrap({ ...good, proposedFields, pageFields })).refusal, read.refusal);
     }
   }
-  const empty = { ...good, body: "", proposedFields: [] };
-  for (const body of ["", null, []]) assert.equal(extract(renderWrap({ ...empty, pageFields: { ...good.pageFields, body } })).writeStep, "publish");
 });
 
 const WRITES = ["update_page", "change_public_page", "publish_page"];
@@ -319,7 +325,7 @@ const PORTS = { update_page: "update", change_public_page: "public", publish_pag
 /** What the result step says about one write's answer. The template is compared whole, then read here. */
 function writeResult(step, answer) {
   assert.match(parts.write_result.template,
-    /#\}\{% if update_ok == true or public_ok == true or publish_ok == true %\}saved\{% else %\}refused\{% endif %\}$/);
+    /#\}\{% if update_ok is true or public_ok is true or publish_ok is true %\}saved\{% else %\}refused\{% endif %\}$/);
   const others = Object.fromEntries(WRITES.map(id => [id, {}]));
   const values = inputsFor("write_result", { ...others, [step]: answer });
   return Object.values(values).some(ok => ok === true) ? "saved" : "refused";
@@ -363,28 +369,38 @@ test("the check refuses markup that the review cannot show, for each field that 
   };
   const picture = "<p><img src='/a.png' alt='Door'></p>";
   const link = "<p>Read <a href='/a'>the plan</a> today.</p>";
+  const both = (value) => "<p>A</p>" + value;
   for (const [label, before, after] of [
     ["another picture", "<p>A</p>" + picture, "<p>B</p>" + picture.replace("a.png", "b.png")],
     ["a removed picture", "<p>A</p>" + picture, "<p>B</p>"],
-    ["a picture taken out of a comment", "<p>A</p><!-- <img src='/a.png'> -->", "<p>B</p><img src='/a.png'>"],
-    ["a comment that is not closed", "<p>A</p><!-- a > note", "<p>B</p><!-- a > other"],
-    ["an empty paragraph", "<p>A</p>", "<p>B</p><p></p>"],
-    ["an empty paragraph that becomes an empty heading", "<p>A</p><p></p>", "<p>B</p><h2></h2>"],
-    ["an empty paragraph with a space entity", "<p>A</p>", "<p>B</p><p>&nbsp;</p>"],
-    ["an empty list item", "<ul><li>A</li></ul>", "<ul><li>B</li><li></li></ul>"],
-    ["an empty paragraph in a list item", "<ul><li>A</li></ul>", "<ul><li>B</li><li><p></p></li></ul>"],
     ["a picture moved past a paragraph", "<p>A</p>" + picture + "<p>B</p>", "<p>A</p><p>B</p>" + picture],
     ["a picture moved beside another change", "<p>A</p>" + picture + "<p>B</p><p>C</p>", "<p>A</p><p>B</p>" + picture + "<p>D</p>"],
-    ["another link address", link, link.replace("'/a'", "'/b'").replace("today", "now")],
-    ["another link label", link, link.replace("the plan", "the price")],
-    ["a link on other words", "<p><a href='/a'>Buy</a> or sell.</p>", "<p>Buy or <a href='/a'>sell.</a></p>"],
+    ["a picture moved past a paragraph of the same words", "<p>A</p>" + picture + "<p>A</p>", "<p>A</p><p>A</p>" + picture],
+    ["a picture moved inside its paragraph", "<p>A B <img src='/a'> C</p>", "<p>A <img src='/a'> B C</p>"],
+    ["words beside a picture in one paragraph", "<p>A <img src='/a'></p>", "<p>B <img src='/a'></p>"],
+    ["words in nested formatting", "<p><span><span>A</span>B</span></p>", "<p><span><span>A</span>C</span></p>"],
+    ["words in a paragraph with a link", both(link), both(link.replace("today", "now"))],
+    ["another link address", both(link), "<p>B</p>" + link.replace("'/a'", "'/b'")],
+    ["a paragraph with a link that becomes a heading", both(link), "<p>B</p><h2>Read <a href='/a'>the plan</a> today.</h2>"],
     ["new bold words", "<p>A new plan</p>", "<p>A <b>new</b> price</p>"],
     ["a new list", "<p>A</p>", "<p>A</p><ul><li>B</li></ul>"],
     ["a class", "<p>A</p>", "<p class='wide'>B</p>"],
     ["a script", "<p>A</p>", "<p>B</p><script>x()</script>"],
-    ["a frame", "<p>A</p>", "<p>B</p><iframe src='https://example.org'></iframe>"],
     ["a tag that is not closed", "<p>A</p>", "<p>B</p><img src='/a.png'"],
-    ["a quote that hides a tag", "<p>A</p><b title='x'>c</b>", "<p>B</p><b title='x><img src=y>'>c</b>"],
+    ["an empty paragraph", "<p>A</p>", "<p>B</p><p></p>"],
+    ["an empty paragraph with a space entity", "<p>A</p>", "<p>B</p><p>&nbsp;</p>"],
+    ["an empty paragraph with a sign that has no width", "<p>A</p>", "<p>B</p><p>\u200b</p>"],
+    ["an empty paragraph that becomes an empty heading", "<p>A</p><p></p>", "<p>B</p><h2></h2>"],
+    ["an empty paragraph from a single closing tag", "<p>A</p>", "<p>B</p></p>"],
+    ["an empty list item", "<ul><li>A</li></ul>", "<ul><li>B</li><li></li></ul>"],
+    ["a heading that is not closed", "<h2>A</h2><p>B</p>", "<h2>A<p>C</p>"],
+    ["a paragraph that leaves its list item", "<ul><li><p>A</p><p>B</p></li></ul>", "<ul><li><p>A</p></li><p>B</p></ul>"],
+    ["words without a paragraph", "<p>A</p>", "<p>A</p>B"],
+    ["a picture taken out of a comment", "<p>A</p><!-- <img src='/a.png'> -->", "<p>B</p><img src='/a.png'>"],
+    ["words inside a comment", "<!-- <p>x</p> --><p>A</p>", "<!-- <p>y</p> --><p>A</p>"],
+    ["words inside a script", "<p>A</p><script>x('<p>y</p>')</script>", "<p>A</p><script>x('<p>z</p>')</script>"],
+    ["words inside a text area", "<p>A</p><TEXTAREA><p>y</p></TEXTAREA>", "<p>A</p><TEXTAREA><p>z</p></TEXTAREA>"],
+    ["words inside an attribute", "<p>A</p><img alt=\"<p>x</p>\">", "<p>A</p><img alt=\"<p>y</p>\">"],
   ]) {
     for (const patch of [{}, { nodeStatus: "draft", publish: true }]) {
       const result = answer(before, after, patch);
@@ -395,15 +411,16 @@ test("the check refuses markup that the review cannot show, for each field that 
     assert.equal(answer(before, after, { nodeStatus: "draft" }).writeStep, "update", `${label} can be saved in a draft`);
   }
   for (const [label, before, after] of [
-    ["words beside a picture", "<p>A</p>" + picture, "<p>B</p>\n" + picture + "\n"],
-    ["words after a comment with markup", "<!-- <b>x</b> --><p>A</p>", "<!-- <b>x</b> --><p>B</p>"],
-    ["words around a link", link, link.replace("today", "this week").replace("Read", "Please read")],
+    ["words of a field without markup", "A", "B > A & C"],
+    ["a paragraph beside a picture", "<p>A</p>" + picture, "<p>B</p>\n" + picture + "\n"],
+    ["a paragraph beside a link", both(link), "<p>B</p>" + link + "<p>C</p>"],
+    ["a paragraph beside a frame", "<p>A</p><iframe src='/a'></iframe>", "<p>B</p><iframe src='/a'></iframe>"],
+    ["a paragraph beside a comment", "<!-- note --><p>A</p>", "<!-- note --><p>B</p>"],
     ["a new paragraph after an empty one", "<p>A</p>\n<p>&nbsp;</p>\n", "<p>A</p>\n<p>&nbsp;</p>\n<p>New</p>"],
     ["a paragraph removed before a picture", "<p>First</p>" + picture + "<p>A</p>", picture + "<p>A</p>"],
-    ["a new item in a list", "<ul><li><p>A</p></li></ul>", "<ul><li><p>A</p></li>\n<li><p>B</p></li></ul>"],
+    ["a new item in a list and a paragraph after it", "<ul>\n<li>A</li>\n</ul>", "<ul>\n<li>A</li>\n<li>B</li>\n</ul>\n<p>C</p>"],
     ["a paragraph that becomes a heading", "<p>A</p><p>B</p>", "<h2>A</h2><p>B</p>"],
-    ["words in a table", "<table><tr><td>A</td></tr></table>", "<table><tr><td>B</td></tr></table>"],
-    ["a sign that is no tag", "<p>1 < 2</p>", "<p>1 < 3 > 2</p>"],
+    ["a paragraph in a table", "<table><tr><td><p>A</p></td></tr></table>", "<table><tr><td><p>B</p></td></tr></table>"],
     ["text outside the basic plane", "<p>\u{1F600} A</p>" + picture, "<p>\u{1F600} \u{1F600} B</p>" + picture],
   ]) {
     assert.equal(answer(before, after).writeStep, "public", label);

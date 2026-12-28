@@ -47,9 +47,9 @@ The caller parses the final message in `task.history`. Successful runs have an e
 
 - Each run makes one write, bound to the page as it was read. `read_binding` reads the values and the `binding` with `drupal_node_read_for_edit` before the check. The check refuses when an old value of the review differs from that read. The site refuses the write when the page changed since.
 - `update_page` saves a change to an unpublished page with `drupal_node_update`. `change_public_page` changes a public page, or saves a change to a draft and publishes it in one save. `publish_page` publishes the unchanged draft. Both use `drupal_node_publish`.
-- When a draft goes public, the page snapshot holds all text that was read, as it will be, not only the changes. Pictures, references and other fields are not in it.
-- The snapshot holds words, headings, paragraphs and list items. For each field that goes public, `proposal_check` compares everything else in the old and the new value: tags with attributes, links and other inline elements with their label, comments and empty blocks. These parts must stay the same and stay in the same place among the words. Otherwise it refuses the change, which can still be saved in a draft.
-- The connector answers a refused write as `ok: false` with a sentence. `write_result` takes only `ok: true` as saved. `write_refuse_run` fails the run with that sentence.
+- When a draft goes public, the page snapshot is built from the values of `read_binding`, not from the list of the model. It holds every field with text of its own, as it will be. References, files, links, and the switches `promote` and `sticky` are not in it.
+- For each field that goes public, `proposal_check` cuts the old and the new value at the exact texts `<p>`, `<li>`, `<h1>` to `<h6>` and their closing tags. A block is text only when it is an opening tag, words without `<`, and the closing tag. Every other piece must stay as it is and in the same order, and no words may move past it. Otherwise the check refuses the change, which can still be saved in a draft. A field without any `<` is text as a whole.
+- The connector answers a refused write as `ok: false` with a sentence. `write_result` takes only the boolean `ok: true` as saved. `write_refuse_run` fails the run with that sentence.
 - Never send status, create a node or write a page without its binding. A failed call stops the run. A write that could not be verified may have been saved. Inspect the page before retrying.
 
 ## Timeout

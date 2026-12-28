@@ -568,11 +568,6 @@ const assertNotPublished = (answer, refusal = "The page could not be read, so no
   assert.deepEqual(answer.pages, []);
 };
 
-test("a draft whose body was not read does not go public, also with another field changed", () => {
-  assertNotPublished(publishing({ missingFields: ["body"] }));
-  assertNotPublished(publishing({ missingFields: ["body"] }, [{ field: "title", value: "New title" }]));
-});
-
 test("a draft without any word does not go public, because there is nothing to show", () => {
   for (const body of ["", "<p><img src='/a.png' alt='Door'></p>", "<p>&nbsp;</p><!-- note -->"]) {
     assertNotPublished(publishing({ title: "", body, fieldValues: [{ field: "field_note", value: " " }] }));
