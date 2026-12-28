@@ -2,7 +2,7 @@
 
 Edit Drupal content from plain-language instructions. The agent reads the page once. A model proposes field values and flags an explicit request to publish. A fixed step checks them and builds the page snapshot and write arguments. The publish card shows the approved change.
 
-For an unpublished page, the agent sends the reviewed fields with `drupal_node_update`. Editing and publishing takes two steps, each with its own release. A publish-only request uses just `drupal_node_publish`. When a draft goes public, the review shows all text that was read, as it will be. The review shows words, so a change of the pictures or a new empty paragraph never goes public; it can be saved in a draft. If the draft update is refused, nothing is published.
+For an unpublished page, the agent sends the reviewed fields with `drupal_node_update`. Editing and publishing takes two steps, each with its own release. A publish-only request uses just `drupal_node_publish`. When a draft goes public, the review shows all text that was read. It cannot show pictures, so a change of pictures or a new empty paragraph can only be saved in a draft. If the draft update is refused, nothing is published.
 
 For a published page, the agent changes the public page with `drupal_node_publish`, only if the page is unchanged since the read. The change is public at once.
 
