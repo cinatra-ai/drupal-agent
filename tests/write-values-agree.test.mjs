@@ -361,8 +361,9 @@ test("only a write that states its success is a saved page, and the site's sente
   assert.equal(path.includes("emit_output"), false);
 });
 
-test("the check refuses markup that the review cannot show, for each field that goes public", () => {
+test("the check refuses a change of the body that the review cannot show, when it goes public", () => {
   const hidden = "This change contains something that cannot be shown for review, so it was not saved.";
+  const apart = "A change that goes public can be made in only one place of the text at a time, not on both sides of a picture, a link, the edge of a list or another element that stays. Nothing was saved. Ask for each change in a request of its own.";
   const answer = (before, after, patch = {}) => {
     const read = { ...base, body: before, proposedFields: [{ field: "body", value: after }], ...patch };
     return extract(renderWrap(withBinding(read)));
@@ -370,12 +371,9 @@ test("the check refuses markup that the review cannot show, for each field that 
   const picture = "<p><img src='/a.png' alt='Door'></p>";
   const link = "<p>Read <a href='/a'>the plan</a> today.</p>";
   const both = (value) => "<p>A</p>" + value;
-  for (const [label, before, after] of [
+  for (const [label, before, after, refusal] of [
     ["another picture", "<p>A</p>" + picture, "<p>B</p>" + picture.replace("a.png", "b.png")],
     ["a removed picture", "<p>A</p>" + picture, "<p>B</p>"],
-    ["a picture moved past a paragraph", "<p>A</p>" + picture + "<p>B</p>", "<p>A</p><p>B</p>" + picture],
-    ["a picture moved beside another change", "<p>A</p>" + picture + "<p>B</p><p>C</p>", "<p>A</p><p>B</p>" + picture + "<p>D</p>"],
-    ["a picture moved past a paragraph of the same words", "<p>A</p>" + picture + "<p>A</p>", "<p>A</p><p>A</p>" + picture],
     ["a picture moved inside its paragraph", "<p>A B <img src='/a'> C</p>", "<p>A <img src='/a'> B C</p>"],
     ["words beside a picture in one paragraph", "<p>A <img src='/a'></p>", "<p>B <img src='/a'></p>"],
     ["words in nested formatting", "<p><span><span>A</span>B</span></p>", "<p><span><span>A</span>C</span></p>"],
@@ -394,7 +392,6 @@ test("the check refuses markup that the review cannot show, for each field that 
     ["an empty paragraph from a single closing tag", "<p>A</p>", "<p>B</p></p>"],
     ["an empty list item", "<ul><li>A</li></ul>", "<ul><li>B</li><li></li></ul>"],
     ["a heading that is not closed", "<h2>A</h2><p>B</p>", "<h2>A<p>C</p>"],
-    ["a paragraph that leaves its list item", "<ul><li><p>A</p><p>B</p></li></ul>", "<ul><li><p>A</p></li><p>B</p></ul>"],
     ["words without a paragraph", "<p>A</p>", "<p>A</p>B"],
     ["a picture taken out of a comment", "<p>A</p><!-- <img src='/a.png'> -->", "<p>B</p><img src='/a.png'>"],
     ["words inside a comment", "<!-- <p>x</p> --><p>A</p>", "<!-- <p>y</p> --><p>A</p>"],
@@ -411,11 +408,29 @@ test("the check refuses markup that the review cannot show, for each field that 
     ["words beside a tag without a space between attributes", "<p>A</p><img src='/a'alt='b'>", "<p>B</p><img src='/a'alt='b'>"],
     ["a closing tag that does not match", "<p>A</p>", "<h2>B</p>"],
     ["words inside an attribute", "<p>A</p><img alt=\"<p>x</p>\">", "<p>A</p><img alt=\"<p>y</p>\">"],
-  ]) {
+    ["words after an element that is closed in another order", "<div><b></div></b><p>A</p>", "<div><b></div></b><p>B</p>"],
+    ["words after a paragraph that is not closed", "<p>x<p>A</p>", "<p>x<p>B</p>"],
+    ["words inside a link in a list", "<ul><li><a href='/a'><p>A</p></a></li></ul>", "<ul><li><a href='/a'><p>B</p></a></li></ul>"],
+    ...["a href='/a'", "A HREF='/a'", "b", "span", "blockquote", "details", "s", "del", "pre", "figure", "caption", "audio", "video", "picture"].map(tag =>
+      [`words inside ${tag}`, `<${tag}><p>Old</p></${tag.split(" ")[0]}>`, `<${tag}><p>New</p></${tag.split(" ")[0]}>`]),
+  ].map(row => [...row, hidden]).concat([
+    ["words that cross a picture", "<p>One two</p><img src='/a'>", "<p>One</p><img src='/a'><p>two</p>"],
+    ["words that cross a picture backwards", "<p>One</p><img src='/a'><p>two three</p>", "<p>One two</p><img src='/a'><p>three</p>"],
+    ["words that cross a link", "<p>One two</p>" + link + "<p>three</p>", "<p>One</p>" + link + "<p>two three</p>"],
+    ["words that cross the edge of a list", "<ul><li>One two</li></ul><p>three</p>", "<ul><li>One</li></ul><p>two three</p>"],
+    ["a picture moved past a paragraph", "<p>A</p>" + picture + "<p>B</p>", "<p>A</p><p>B</p>" + picture],
+    ["a picture moved beside another change", "<p>A</p>" + picture + "<p>B</p><p>C</p>", "<p>A</p><p>B</p>" + picture + "<p>D</p>"],
+    ["a picture moved past a paragraph of the same words", "<p>A</p>" + picture + "<p>A</p>", "<p>A</p><p>A</p>" + picture],
+    ["one of two like pictures moved", "<p>A</p>" + picture + picture, picture + "<p>A</p>" + picture],
+    ["a paragraph that leaves its list item", "<ul><li><p>A</p><p>B</p></li></ul>", "<ul><li><p>A</p></li><p>B</p></ul>"],
+    ["words in two places, one of them inside a link", "<p>A</p><a href='/a'><p>B</p></a>", "<p>C</p><a href='/a'><p>D</p></a>"],
+    ["other words on both sides of a picture", "<p>A</p>" + picture + "<p>B</p>", "<p>C</p>" + picture + "<p>D</p>"],
+    ["a new item in a list and a paragraph after it", "<ul>\n<li>A</li>\n</ul>", "<ul>\n<li>A</li>\n<li>B</li>\n</ul>\n<p>C</p>"],
+  ].map(row => [...row, apart]))) {
     for (const patch of [{}, { nodeStatus: "draft", publish: true }]) {
       const result = answer(before, after, patch);
       assert.equal(result.verdict, "refused", label);
-      assert.equal(result.refusal, hidden, label);
+      assert.equal(result.refusal, refusal, label);
       assert.deepEqual(result.pages, [], label);
     }
     assert.equal(answer(before, after, { nodeStatus: "draft" }).writeStep, "update", `${label} can be saved in a draft`);
@@ -423,13 +438,17 @@ test("the check refuses markup that the review cannot show, for each field that 
   for (const [label, before, after] of [
     ["words of a field without markup", "A", "B > A & C"],
     ["a paragraph beside a picture", "<p>A</p>" + picture, "<p>B</p>\n" + picture + "\n"],
-    ["a paragraph beside a link", both(link), "<p>B</p>" + link + "<p>C</p>"],
+    ["a paragraph beside a link", both(link), "<p>B</p>" + link],
+    ["words after a closed link and a line break", "<a href='/a'>x</a><br><hr/>" + link + "<p>A</p>", "<a href='/a'>x</a><br><hr/>" + link + "<p>B</p>"],
+    ["two paragraphs that become one", picture + "<p>One</p><p>two</p>" + picture, picture + "<p>One two</p>" + picture],
+    ...["div", "section class='wide'", "article", "main", "ul", "ol", "li", "TABLE", "thead", "tbody", "tfoot", "tr", "th", "td"].map(tag =>
+      [`words inside ${tag}`, `<${tag}><p>Old</p></${tag.split(" ")[0]}>`, `<${tag}><p>New</p></${tag.split(" ")[0]}>`]),
     ["a paragraph beside a frame", "<p>A</p><iframe src='/a'></iframe>", "<p>B</p><iframe src='/a'></iframe>"],
     ["a paragraph beside other markup in the usual form", "<P>x</P><p>A</p><div class=\"a b\" data-x><br /><img src=/a width=5 alt='a > b'><hr/></div>", "<P>x</P><p>B</p><div class=\"a b\" data-x><br /><img src=/a width=5 alt='a > b'><hr/></div>"],
     ["a paragraph beside a comment", "<!-- note --><p>A</p>", "<!-- note --><p>B</p>"],
     ["a new paragraph after an empty one", "<p>A</p>\n<p>&nbsp;</p>\n", "<p>A</p>\n<p>&nbsp;</p>\n<p>New</p>"],
     ["a paragraph removed before a picture", "<p>First</p>" + picture + "<p>A</p>", picture + "<p>A</p>"],
-    ["a new item in a list and a paragraph after it", "<ul>\n<li>A</li>\n</ul>", "<ul>\n<li>A</li>\n<li>B</li>\n</ul>\n<p>C</p>"],
+    ["a new item in a list", "<ul>\n<li>A</li>\n</ul>", "<ul>\n<li>A</li>\n<li>B</li>\n</ul>"],
     ["a paragraph that becomes a heading", "<p>A</p><p>B</p>", "<h2>A</h2><p>B</p>"],
     ["a paragraph in a table", "<table><tr><td><p>A</p></td></tr></table>", "<table><tr><td><p>B</p></td></tr></table>"],
     ["text outside the basic plane", "<p>\u{1F600} A</p>" + picture, "<p>\u{1F600} \u{1F600} B</p>" + picture],
@@ -437,10 +456,36 @@ test("the check refuses markup that the review cannot show, for each field that 
     assert.equal(answer(before, after).writeStep, "public", label);
     assert.equal(answer(before, after, { nodeStatus: "draft", publish: true }).writeStep, "public", label);
   }
-  for (const [field, patch] of [["title", {}], ["field_note", {}]]) {
-    const result = extract(renderWrap(withBinding({ ...base, ...patch, proposedFields: [{ field, value: "Old <img src='/b.png'> new" }] })));
-    assert.equal(result.refusal, hidden, field);
+});
+
+test("the title and every other field are reviewed exactly as they are stored, without anything taken out", () => {
+  const shown = (result) => JSON.parse(result.pages[0].content).excerpts.map(e => [e.region, e.published, e.proposed]);
+  const plain = "Contact <support>  or call\n&amp; ask", html = "<p>One <a href='/a'>two</a></p>";
+  for (const [field, value] of [["title", plain], ["title", html], ["field_note", plain], ["field_note", html], ["field_note", "<support>"]]) {
+    const change = { ...base, proposedFields: [{ field, value }] };
+    for (const patch of [{}, { nodeStatus: "draft" }]) {
+      assert.deepEqual(shown(extract(renderWrap(withBinding({ ...change, ...patch })))), [[field, "Old", value]]);
+      assert.deepEqual(shown(extract(renderWrap(withBinding({ ...base, ...patch, title: "T", fieldValues: [{ field: "field_note", value }],
+        proposedFields: [{ field: "field_note", value: "New" }] })))), [["field_note", value, "New"]]);
+    }
+    const release = extract(renderWrap(withBinding({ ...change, nodeStatus: "draft", publish: true })));
+    assert.ok(shown(release).some(e => e[0] === field && e[1] === "" && e[2] === value));
   }
+  const good = withBinding({ ...base, nodeStatus: "draft", publish: true, proposedFields: [] });
+  const stored = extract(renderWrap({ ...good, pageFields: { title: "<support>", body: "Contact <support>", field_a: "Contact <support>", field_b: "<support>", field_c: " \u200b" } }));
+  assert.deepEqual(shown(stored), [["title", "", "<support>"], ["body", "", "Contact <support>"], ["field_a", "", "Contact <support>"], ["field_b", "", "<support>"]]);
+  // The only text of a page is a tag that is no HTML element.
+  const lone = extract(renderWrap({ ...good, pageFields: { title: "", body: "<support>" } }));
+  assert.deepEqual(shown(lone), [["body", "", "<support>"]]);
+});
+
+test("a draft that goes public is named by the title that was read with the binding", () => {
+  const good = withBinding({ ...base, nodeStatus: "draft", publish: true, proposedFields: [] });
+  const [filed] = extract(renderWrap({ ...good, title: "Earlier", pageFields: { ...good.pageFields, title: "Now" } })).pages;
+  assert.equal(filed.title, "Now");
+  const { page, excerpts } = JSON.parse(filed.content);
+  assert.equal(page.title, "Now");
+  assert.equal(excerpts[0].proposed, "Now");
 });
 
 function walk(proposal_check, result = "saved") {

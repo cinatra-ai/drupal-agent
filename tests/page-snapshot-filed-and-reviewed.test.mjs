@@ -460,8 +460,8 @@ test("S8 the end node preserves the content outputs with an empty reason and bin
 test("S6 the filed words come from the exact fields sent to Drupal", () => {
   const proposed = [
     { field: "field_a", value: "  More\t details " },
-    { field: "body", value: "<p>  Hello\n world </p><p>Next\tline</p>" },
-    { field: "field_z", value: "<h2> New  heading </h2><ul><li> First </li><li>Second</li></ul>" },
+    { field: "field_z", value: "<p>  Hello\n world </p>" },
+    { field: "body", value: "<h2> New  heading </h2><ul><li> First </li><li>Second\tline</li></ul>" },
     { field: "title", value: "  Odd\n\t spacing  " },
   ];
   const fieldValues = [{ field: "field_z", value: "Z" }, { field: "field_a", value: "A" }];
@@ -471,13 +471,12 @@ test("S6 the filed words come from the exact fields sent to Drupal", () => {
   assert.deepEqual(sent, Object.fromEntries(proposed.map(({ field, value }) => [field, value])));
   assert.deepEqual(JSON.parse(proposal_check.expectedBindingJson), bound({ fieldValues: [] }).binding, "the write carries the binding of the read");
   assert.deepEqual(raw.excerpts.map(e => [e.region, e.position, e.kind]), [
-    ["title", 0, "heading"], ["body", 0, "paragraph"], ["body", 1, "paragraph"],
-    ["field_z", 0, "heading"], ["field_z", 1, "list-item"], ["field_z", 2, "list-item"],
-    ["field_a", 0, "paragraph"],
+    ["title", 0, "heading"], ["body", 0, "heading"], ["body", 1, "list-item"], ["body", 2, "list-item"],
+    ["field_z", 0, "paragraph"], ["field_a", 0, "paragraph"],
   ]);
   for (const [field, value] of Object.entries(sent)) {
     const words = raw.excerpts.filter(e => e.region === field).map(e => e.proposed).join(" ");
-    assert.equal(words, value.replace(/<[^>]+>/g, " ").trim().replace(/\s+/g, " "));
+    assert.equal(words, field === "body" ? value.replace(/<[^>]+>/g, " ").trim().replace(/\s+/g, " ") : value);
   }
 });
 
@@ -504,13 +503,13 @@ test("the limit of 200 excerpts never puts words under another field", () => {
   for (const count of [199, 200, 205]) {
     const { raw } = form([
       { field: "body", value: long.split("</p>").slice(0, count).join("</p>") + "</p>" },
-      { field: "field_note", value: "<p>First note</p><p>Second note</p>" },
+      { field: "field_note", value: "First note\nSecond note" },
       { field: "field_other", value: "Other words" },
     ], { fieldValues: [{ field: "field_note", value: "Note" }, { field: "field_other", value: "Other" }] });
     assert.equal(raw.excerpts.length, 200);
     const words = (region) => raw.excerpts.filter((e) => e.region === region).map((e) => e.proposed).join(" ");
     assert.equal(words("body"), Array.from({ length: count }, (_, i) => "Word" + i).join(" "));
-    assert.equal(words("field_note"), "First note Second note");
+    assert.equal(words("field_note"), "First note\nSecond note");
     assert.equal(words("field_other"), "Other words");
     assert.deepEqual([...new Set(raw.excerpts.map((e) => e.region))], ["body", "field_note", "field_other"]);
   }
