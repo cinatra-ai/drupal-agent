@@ -1,20 +1,14 @@
-# drupal-agent — AGENTS.md
+# Drupal Agent
 
-Agent-specific guidance for `@cinatra/drupal-agent`. Read alongside the repo-root `AGENTS.md` and the agent instructions in `cinatra/oas.json` (the `load_node` node's `data.system`).
+This WayFlow leaf agent edits one Drupal node. Read the repo guidance and the `read_node` and `compose_change` instructions in `cinatra/oas.json`.
 
-## Repair capability (cinatra-ai/cinatra#2046, #2286) — declared, inert until cinatra's pin advances
+## Review and repair
 
-`package.json`'s `cinatra.lifecycle.repairCapable: true` means this template's own runs can be re-driven for a repair round-trip: when a reviewer requests changes on a node this agent already edited, cinatra core can dispatch a NEW run of this SAME template instead of escalating straight to a human. That dispatched run uses no new input shape — it is the ordinary `instanceId`/`nodeId`/`nodeBundle`/`nodeStatus`/`instructions` contract documented below, with `instructions` describing the reviewer's findings instead of a person's free-form request. `cinatra/oas.json`'s `load_node.data.system` has a "Repair-shaped tasks (reviewer findings)" section that tells the prompt how to recognize and act on that.
+`read_node` uses `drupal_node_get`. `read_binding` then reads the state of the page that the write is bound to. Only `compose_change` proposes values. It sets `publish` only for an explicit user request to publish this page.
 
-There is no producer-side code in this repo for repair, and none is needed: under cinatra's Path 2 design a repairing producer's own normal run execution IS the handler. Core supplies the CMS-generic glue either side of it — the task text it hands the run, and the completion adapter that reads the run's re-staged capture back into the repair record (`packages/agents/src/lifecycle-repair-cms-production-bridge.ts` in the cinatra monorepo, which keys on core's own outbox/snapshot-target rows and never on a package name).
+`cinatra.lifecycle.repairCapable` lets Cinatra dispatch a new run with reviewer findings in `instructions` once the installed template carries that declaration. Change only fields named in actionable findings. A correction or reviewer finding never requests publication. Skip review and writes when nothing changes and no publication is due.
 
-**This declaration has no effect by itself.** It only starts doing anything once cinatra's pin for this package advances to a version carrying it — until then `repairCapable` is a harmless, unused label on the manifest. The `changes_requested` route resolves it from `agent_templates.lifecycle_config`, which is compiled from this block at install time.
-
-**Repair rounds never widen what this agent writes.** A repair round is subject to the same rules as any other edit: one atomic protected same-node draft edit for a published node, only the fields the findings name, and never `drupal_node_publish` unless a human explicitly asked. It also carries a no-content-write guard — when nothing named in the findings is actionable, or every requested value already matches the node, the agent makes NO Drupal content write at all (not even a draft revision) and returns the NO-CHANGE RESULT shape (empty `changes`, no `proposalId`). That guard is scoped to CONTENT writes: an explicit user request to publish is still honoured exactly as before (a reviewer finding is never a publish request).
-
-## Agent role
-
-A WayFlow `node`-type leaf agent. Receives natural language editing instructions and a Drupal node context, applies the changes via `drupal_*` MCP primitives, and returns a structured diff. Invoked via A2A blocking dispatch from `/api/drupal-widget/chat/route.ts`.
+`proposal_check` checks the proposal and builds both the write inputs and the single page snapshot. Keep the two together. `file_page` passes its review targets directly to `page_review_gate`. The application shows the approved change on the publish card. Each write needs its own release.
 
 ## A2A input contract
 
@@ -30,7 +24,7 @@ The caller (`chat/route.ts`) sends a single `user` message whose text is a JSON-
 }
 ```
 
-All fields are strings. Caller `nodeStatus` and `nodeBundle` are hints only: the actual node read supplies the authoritative status/bundle to the write step. The agent reads these from the most recent user message in the conversation history — they are not injected as named DFE inputs (per WayFlow's `A2AAgent.input_descriptors = []` convention).
+All fields are strings. Caller `nodeStatus` and `nodeBundle` are hints only: the read supplies the actual status and bundle. The agent reads these from the most recent user message in the conversation history instead of named DFE inputs (per WayFlow's `A2AAgent.input_descriptors = []` convention).
 
 ## A2A output contract
 
@@ -47,51 +41,24 @@ The agent emits a single final assistant message containing a JSON object:
 }
 ```
 
-The caller (`chat/route.ts`) reads this from `task.history` (not `task.artifacts`) — WayFlow returns the conversation history in the `task` object; `task.artifacts` is not implemented. The caller JSON-parses the final assistant message text to extract `nodeId`, `changes` and the declared `reason`. A refusal carries no diff and names why no safe write occurred; ordinary success/no-change has an empty reason.
+The caller parses the final message in `task.history`. Successful runs have an empty `reason`. The diff compares the values read with the values sent. For an unpublished page, `changes` holds what was sent even if Drupal formats it differently. Publish-only and unchanged results have an empty diff.
 
-## Draft revision workflow (critical)
+## Writes
 
-Published nodes must never be edited directly. The actual read determines the
-status and bundle; caller hints cannot authorize a live-node update. The filed
-page snapshot and existing human review still precede the write step.
-
-For a real requested change to a published node, call
-`drupal_node_create_draft_revision(instanceId,nodeId,fields,language,expectedFields)` once to request an
-atomic edit of the same node. Never follow it with generic `drupal_node_update`,
-which addresses the default node. The language comes from the actual read's
-`langcode`, wired as `nodeLanguage`; an absent language cannot authorize a
-published edit. The existing Cinatra module supplies the protected writer and
-exact-revision reader through the site's maintained MCP profile. A successful
-result carries independently stored `pendingDraft.fields` and the actual
-`pendingDraft.revisionId`; before-values use the bound `pendingDraft.beforeFields`
-and after-values use stored item values. `expectedFields` compares requested
-fields to the earlier actual read and refuses a stale edit before writing. Before-write
-refusals return a visible reason and no diff. A failure after writer dispatch
-preserves the possible saved draft and inspection requirement; never claim zero
-writes or retry automatically. No separate-node or live-edit fallback is allowed.
-
-Unpublished nodes may use generic update after its actual-status guard. Repairs
-keep the same field scope/no-change guard; publication still requires an explicit
-user request. No direct REST or invented MCP revision-selector arguments.
-
-## MCP primitives used
-
-| Primitive | Purpose |
-|---|---|
-| `drupal_node_get` | Read current node content (uses search proxy — see connector AGENTS.md) |
-| `drupal_node_create_draft_revision` | Request a protected SAME-node atomic edit in the exact read language, using existing module tools and independently stored draft readback |
-| `drupal_node_update` | Apply unpublished-node field changes after actual-status validation |
-| `drupal_node_publish` | Publish only if user explicitly requests it |
-
-`load_node` names these four tools in `metadata.cinatra.tools`. The application offers the step's model only the listed tools, and it uses a person's release on the publish card only for a tool that is listed. A tool that the step calls and the list does not name is refused, so a change to the step's tools changes the list too.
-
-One release covers one held call. While the connector states only for `drupal_node_publish` that it acts outward, a run can save an unpublished node and then publish it. Once the two edit tools state it as well, the edit uses the release, and a publish after it in the same run is refused.
-
-These are registered by `@cinatra-ai/drupal-connector` via `src/lib/mcp-server.ts`. The agent accesses them through Cinatra's MCP server (not directly).
+- Each run makes one write, bound to the page as it was read. `read_binding` reads the values and the `binding` with `drupal_node_read_for_edit` before the check. The check refuses when an old value of the review differs from that read. The name of the page in the review and in the snapshot comes from that read too, on every run. The site refuses the write when the page changed since.
+- `update_page` saves a change to an unpublished page with `drupal_node_update`. `change_public_page` changes a public page, or saves a change to a draft and publishes it in one save. `publish_page` publishes the unchanged draft. Both use `drupal_node_publish`.
+- When a draft goes public, the page snapshot is built from the values of `read_binding`, not from the list of the model. It holds every field that the site returned with text of its own, as it will be. A field that the site does not return, for example one that the account may not view, is not in it. References, files, links, and the switches `promote` and `sticky` are not in it.
+- The review shows words only, so the check takes nothing out of a text and decodes nothing. `pieces` in `proposal_check` cuts a body at the exact texts `<p>`, `<li>`, `<h1>` to `<h6>`, `<ul>` and their closing tags. A piece can be shown only when it is one of these tags without attributes, words without `<`, `&` or an invisible character, and the closing tag. A list item stands in `<ul>`. A body without any tag can be shown when it is one line without `&`.
+- Every other piece is `odd`: a link, a picture, bold words, a numbered list, a comment, a character written as a code such as `&nbsp;`, and so on. A public page is refused when its old or its new body has an odd piece and the body changes. A publication is refused when the body that goes public has one. A change of only the title or a field of a public page does not read the body. The sentence of the refusal names the first odd piece.
+- In a draft that stays a draft, `fixed` lists the odd pieces and the list tags of a body that has odd pieces. They must stay as they are, in the same order. Words may move past them.
+- `told` compares the words. A change that makes no difference in them, such as white space between paragraphs, is refused.
+- The read does not say whether a text is plain text or HTML. So the title and every `field_` are in the review exactly as they are stored, with any tags as text. An invisible character in them is refused.
+- The connector answers a refused write as `ok: false` with a sentence. `write_result` takes only the boolean `ok: true` as saved. `write_refuse_run` fails the run with that sentence.
+- Never send status, create a node or write a page without its binding. A failed call stops the run. A write that could not be verified may have been saved. Inspect the page before retrying.
 
 ## Timeout
 
-The A2A client in `chat/route.ts` uses `timeoutMs: 600_000` (10 minutes). This covers a full read → protected atomic edit cycle including any LLM latency. Do not reduce this timeout without verifying that all Drupal MCP operations complete well within the new limit.
+The A2A client in `chat/route.ts` uses `timeoutMs: 600_000` (10 minutes). This covers a full read, review and write cycle including any LLM latency. Do not reduce this timeout without verifying that all Drupal MCP operations complete well within the new limit.
 
 ## Local dev URL
 

@@ -46,7 +46,7 @@
         "requirement": "required"
       },
       {
-        "primitive": "drupal_node_create_draft_revision",
+        "primitive": "drupal_node_read_for_edit",
         "requirement": "required"
       },
       {

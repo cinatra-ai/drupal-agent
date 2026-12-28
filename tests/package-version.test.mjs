@@ -36,10 +36,10 @@ function atLeast(version, floor) {
   return true;
 }
 
-test("the package version carries the outcome check and its flow steps", () => {
+test("the package keeps the version floor and checks proposals in the flow", () => {
   const steps = (flow.nodes ?? []).map((n) => n.$component_ref);
   assert.equal(pkg.cinatra?.tools, undefined, "package.json declares no tool module");
-  for (const id of ["outcome_check_wrap", "outcome_check", "outcome_branch"]) {
+  for (const id of ["proposal_check_wrap", "proposal_check", "proposal_branch"]) {
     assert.ok(steps.includes(id), `the flow carries the step ${id}`);
   }
   assert.ok(
