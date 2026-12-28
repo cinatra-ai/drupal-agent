@@ -557,6 +557,12 @@ test("on such a page nothing else changes when it is public or goes public", () 
     refused(bodyChange(RICH, after), refusal, label);
     refused(bodyChange(RICH, after, PUBLISH), refusal, label);
   }
+  // Only the kind of the list changes, on a page with nothing else.
+  const numbered = "<ol><li>A</li><li>B</li></ol>", bullets = "<ul><li>A</li><li>B</li></ul>";
+  for (const patch of [{}, DRAFT, PUBLISH]) {
+    refused(bodyChange(numbered, bullets, patch), only("a numbered list"), "to bullets");
+    refused(bodyChange(bullets, numbered, patch), text("a numbered list"), "to numbers");
+  }
   for (const [what, body] of [["formatted words", "<p><i>A</i></p>"], ["a quote", "<blockquote>A</blockquote>"], ["a numbered list", "<ol><li>A</li></ol>"]]) {
     for (const patch of [{}, DRAFT, PUBLISH]) refused(bodyChange("<p>B</p>", "<p>B</p>" + body, patch), text(what), what);
     refused(bodyChange(body, body + "<p>B</p>"), only(what), what);
@@ -572,6 +578,10 @@ test("a body change without a difference in words is refused, also in a draft", 
   for (const [before, after, refusal] of [
     ["<p>A</p><p>B</p>", "<p>A</p>\n\n<p>B</p>", HIDDEN],
     ["<p>A B</p>", "<p> A\nB </p>", HIDDEN],
+    [RICH, RICH.replace("</p>\n<p>Try", "</p>\n\n<p>Try"), HIDDEN],
+    [RICH, RICH.replace("Loose words.", "Loose  words."), HIDDEN],
+    ["<p>A</p><p><b>x</b></p>", "<p>A</p>\n<p><b>x</b></p>", HIDDEN],
+    ["<p>A B</p><ol><li>x</li></ol>", "<p>A  B</p><ol><li>x</li></ol>", HIDDEN],
     ["A", "<p>A</p>", page("words outside a paragraph")],
     ["<p>A</p>", "A", text("words outside a paragraph")],
     ["Hello", "<p>Hello new</p>", page("words outside a paragraph")],
@@ -583,6 +593,8 @@ test("a draft can hold more than words, but only its words change", () => {
   const saved = bodyChange(`<p>A</p>${rest}<p>B</p>`, `<p>C</p>\n${rest}\n<p>B</p><p>D</p>`, DRAFT);
   assert.equal(saved.writeStep, "update");
   assert.deepEqual(rows(saved), [["paragraph", "A", "C"], ["paragraph", "", "D"]]);
+  assert.deepEqual(rows(bodyChange("<p>A</p>B", "<p>A</p>C", DRAFT)), [["paragraph", "B", "C"]]);
+  refused(bodyChange("<p>A</p>", "<p>A</p>B", DRAFT), text("words outside a paragraph"));
   for (const [label, after, refusal] of [
     ["another link", `<p>C</p>${rest.replace("/a'", "/b'")}`, only("a comment")],
     ["words beside a link", `<p>C</p>${rest.replace("Read", "See")}`, only("a comment")],
