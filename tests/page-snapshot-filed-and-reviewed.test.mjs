@@ -597,6 +597,29 @@ test("a draft without any word does not go public, because there is nothing to s
   assert.equal(publishing(picture, [{ field: "body", value: "<p>Word</p>" }]).publishAfter, "yes");
 });
 
+test("a draft does not go public with a new passage or picture that the review cannot show", () => {
+  const read = { title: "Hours", body: "<p>Keep</p><p><img src='/a.png' alt='Door'></p><p>Old <img src='/c.png'></p>",
+    fieldValues: [{ field: "field_note", value: "Note" }] };
+  const body = (value) => [{ field: "body", value }];
+  for (const change of [
+    body("<p>Keep</p><p><img src='/b.png' alt='Gate'></p><p>Old <img src='/c.png'></p>"),
+    body("<p>Keep</p><p><img src='/a.png' alt='Door'></p><p>Old <img src='/d.png'></p>"),
+    body("<p>Keep</p><p>New</p><IMG src='/a>b.png'><p>Old</p>"),
+    body("<p>Keep</p><p>New <drupal-media data-entity-uuid='1'></drupal-media></p>"),
+    body("<p>Keep</p><p><custom-box></custom-box></p>"),
+    [{ field: "field_note", value: "Note <img src='/b.png'>" }],
+  ]) {
+    assertNotPublished(publishing(read, change));
+    assert.equal(form(change, read, false).proposal_check.writeStep, "update", "the change itself can still be saved in the draft");
+  }
+  // Pictures that the draft already holds, and one that goes, do not stop a change of words.
+  for (const change of [
+    body("<p>Keep</p><p><img src='/a.png' alt='Door'></p><p>New <img src='/c.png'></p>"),
+    body("<p>Keep</p><p>New</p>"),
+    [{ field: "title", value: "New hours" }],
+  ]) assert.equal(publishing(read, change).publishAfter, "yes");
+});
+
 test("a draft with more fields than excerpts does not go public", () => {
   const fieldValues = Array.from({ length: 199 }, (_, i) => ({ field: "field_" + i, value: "Word" }));
   assertNotPublished(publishing({ body: "Body", fieldValues }), "The change is too long to be released, so nothing was saved.");
