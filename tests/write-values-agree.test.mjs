@@ -333,14 +333,14 @@ function draftResult(step, answer) {
 /** The sentence of the refused write: the update's own when the update was refused, else that of the later write. */
 function refusalSentence(sources) {
   assert.match(parts.write_refusal.template,
-    /#\}\{% if update_check == "refused" %\}\{\{ update_message \}\}\{% else %\}\{\{ publish_message \}\}\{\{ public_message \}\}\{% endif %\}$/);
+    /#\}\{% if update_check == "refused" %\}\{\{ update_message or "" \}\}\{% else %\}\{\{ publish_message or "" \}\}\{\{ public_message or "" \}\}\{% endif %\}$/);
   const v = inputsFor("write_refusal", { update_result: {}, update_page: {}, publish_page: {}, change_public_page: {}, ...sources });
-  return v.update_check === "refused" ? v.update_message : (v.publish_message ?? "") + (v.public_message ?? "");
+  return v.update_check === "refused" ? (v.update_message ?? "") : (v.publish_message ?? "") + (v.public_message ?? "");
 }
 
 test("a draft write that states a refusal ends the run before anything goes public", () => {
   const refusals = [{ ok: false, message: "Rejected" }, { success: false, message: "Rejected" }];
-  const answers = [{}, { message: "Saved" }, { ok: true }, { success: true, message: "Saved" }];
+  const answers = [{}, { ok: null, success: null, message: null }, { message: "Saved" }, { ok: true }, { success: true, message: "Saved" }];
   for (const [step, next] of [["update_page", "publish_branch"], ["publish_page", "emit_output"]]) {
     const branch = step.replace("_page", "_result_branch");
     assert.deepEqual(parts[step].outputs.map(o => [o.title, o.default]), [["ok", true], ["success", true], ["message", ""]]);

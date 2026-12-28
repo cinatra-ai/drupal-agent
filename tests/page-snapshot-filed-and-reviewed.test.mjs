@@ -612,6 +612,14 @@ test("a draft does not go public with a new passage or picture that the review c
     assertNotPublished(publishing(read, change));
     assert.equal(form(change, read, false).proposal_check.writeStep, "update", "the change itself can still be saved in the draft");
   }
+  // A field that loses its last word would leave the review, also when only a picture of the draft stays in it.
+  for (const change of [
+    body("<p><img src='/a.png' alt='Door'></p>"),
+    [{ field: "field_note", value: "<b></b>" }],
+  ]) {
+    assertNotPublished(publishing(read, change), "A field cannot be emptied by this agent, so nothing was saved.");
+    assert.equal(form(change, read, false).proposal_check.writeStep, "update", "the change itself can still be saved in the draft");
+  }
   // Pictures that the draft already holds, and one that goes, do not stop a change of words.
   for (const change of [
     body("<p>Keep</p><p><img src='/a.png' alt='Door'></p><p>New <img src='/c.png'></p>"),
