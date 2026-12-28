@@ -45,7 +45,7 @@ The caller parses the final message in `task.history`. Successful runs have an e
 
 ## Writes
 
-- For an unpublished page, send only changed fields to `drupal_node_update`. Editing and publishing takes two steps, each with its own release. Run `drupal_node_publish` alone if only publication is needed.
+- For an unpublished page, send only changed fields to `drupal_node_update`. Editing and publishing takes two steps, each with its own release. Run `drupal_node_publish` alone if only publication is needed. When a draft goes public, the page snapshot holds the whole resulting draft, not only the changes. The connector answers a failed draft write with an error, which ends the run. `update_result` and `publish_result` also end it when an answer states `ok: false` or `success: false`.
 - For a published page, `read_binding` reads the page state with `drupal_node_read_for_edit` before the check. The check refuses when the old value of a changed field differs from that read. After the release, `change_public_page` sends `fieldsJson` and `expectedBindingJson` to `drupal_node_publish`. The change is public at once. The connector answers a refused write as `ok: false` with a sentence; `public_result` reads it, and `write_refuse_run` fails the run with that sentence.
 - Never send status, create a node or write a public page without its binding. A failed call stops the run. A write that could not be verified may have been saved. Inspect the page before retrying.
 

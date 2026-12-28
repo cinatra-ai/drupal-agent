@@ -33,13 +33,18 @@ const ROAD = [
   "page_review_gate",
   "write_branch",
   "update_page",
+  "update_result",
+  "update_result_branch",
   "publish_branch",
   "change_public_page",
   "public_result",
   "public_result_branch",
+  "write_refusal",
   "write_refuse_run",
   "write_refused",
   "publish_page",
+  "publish_result",
+  "publish_result_branch",
   "emit_output",
   "end",
 ];
@@ -246,17 +251,24 @@ test("S1 only reviewed writes can run", () => {
     ["proposal_refused", "end"],
     ...sequence("file_page", "write_branch"),
     ...["update_page", "change_public_page", "publish_page", "proposal_refuse_run"].map(id => ["write_branch", id]),
-    ["update_page", "publish_branch"],
+    ["update_page", "update_result"],
+    ["update_result", "update_result_branch"],
+    ["update_result_branch", "publish_branch"],
+    ["update_result_branch", "write_refusal"],
     ["publish_branch", "publish_page"],
     ["publish_branch", "emit_output"],
     ["publish_branch", "emit_output"],
     ["change_public_page", "public_result"],
     ["public_result", "public_result_branch"],
     ["public_result_branch", "emit_output"],
-    ["public_result_branch", "write_refuse_run"],
+    ["public_result_branch", "write_refusal"],
+    ["write_refusal", "write_refuse_run"],
     ["write_refuse_run", "write_refused"],
     ["write_refused", "end"],
-    ["publish_page", "emit_output"],
+    ["publish_page", "publish_result"],
+    ["publish_result", "publish_result_branch"],
+    ["publish_result_branch", "emit_output"],
+    ["publish_result_branch", "write_refusal"],
     ["emit_output", "end"],
   ];
   assert.deepEqual(edges, expected, "control edges in order");
@@ -535,11 +547,24 @@ test("a draft that goes public without a text change is filed with its whole tex
   assert.equal(parsed.page.excerpts.length, 5);
 });
 
-test("a changed draft that also goes public is filed with its changes only", () => {
-  const { raw } = form([{ field: "body", value: "<p>Keep</p><p>New</p>" }], { body: "<p>Keep</p><p>Old</p>" }, true);
-  assert.deepEqual(raw.excerpts, [
-    { region: "body", position: 1, kind: "paragraph", level: null, published: "Old", proposed: "New" },
+test("a changed draft that also goes public is filed as the whole draft it becomes", () => {
+  const read = { title: "Opening hours", body: "<p>Keep</p><p>Old</p>", fieldValues: [{ field: "field_note", value: "Ring twice" }] };
+  const words = (raw) => raw.excerpts.map((e) => [e.region, e.position, e.published, e.proposed]);
+  const body = form([{ field: "body", value: "<p>Keep</p><p>New</p>" }], read, true);
+  assert.equal(body.proposal_check.writeStep, "update");
+  assert.equal(body.proposal_check.publishAfter, "yes");
+  assert.deepEqual(words(body.raw), [
+    ["title", 0, "", "Opening hours"], ["body", 0, "", "Keep"], ["body", 1, "", "New"], ["field_note", 0, "", "Ring twice"],
   ]);
+  // A correction of the title shows the body too, because the body goes public with it.
+  const title = form([{ field: "title", value: "New hours" }], read, true);
+  assert.deepEqual(words(title.raw), [
+    ["title", 0, "", "New hours"], ["body", 0, "", "Keep"], ["body", 1, "", "Old"], ["field_note", 0, "", "Ring twice"],
+  ]);
+  assert.deepEqual(title.proposal_check.changes, [{ field: "title", before: "Opening hours", after: "New hours" }],
+    "the run still reports the change alone");
+  // A draft that stays a draft is filed with its changes.
+  assert.deepEqual(words(form([{ field: "title", value: "New hours" }], read, false).raw), [["title", 0, "Opening hours", "New hours"]]);
 });
 
 /** The check's answer for a draft that the person asked to publish. */
@@ -566,17 +591,17 @@ test("a draft without any word does not go public, because there is nothing to s
     assertNotPublished(publishing({ title: "", body, fieldValues: [{ field: "field_note", value: " " }] }));
   }
   assert.equal(publishing({ title: "", body: "<p>Word</p>" }).writeStep, "publish");
+  // The draft as it becomes counts: another picture brings no word, a first word does.
+  const picture = { title: "", body: "<p><img src='/a.png' alt='Door'></p>" };
+  assertNotPublished(publishing(picture, [{ field: "body", value: "<p><img src='/b.png' alt='Gate'></p>" }]));
+  assert.equal(publishing(picture, [{ field: "body", value: "<p>Word</p>" }]).publishAfter, "yes");
 });
 
 test("a draft with more fields than excerpts does not go public", () => {
   const fieldValues = Array.from({ length: 199 }, (_, i) => ({ field: "field_" + i, value: "Word" }));
   assertNotPublished(publishing({ body: "Body", fieldValues }), "The change is too long to be released, so nothing was saved.");
+  assertNotPublished(publishing({ body: "Body", fieldValues }, [{ field: "title", value: "New title" }]),
+    "The change is too long to be released, so nothing was saved.");
   assert.equal(publishing({ body: "Body", fieldValues: fieldValues.slice(1) }).pages.length, 1);
 });
 
-test("a write step declares no success value: the connector answers a failed save with an error", () => {
-  for (const id of ["update_page", "publish_page"]) {
-    assert.deepEqual(titles(part(id).outputs), ["message"]);
-    assert.match(part(id).metadata.cinatra.description, /never with a result/);
-  }
-});

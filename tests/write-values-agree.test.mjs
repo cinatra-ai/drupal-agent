@@ -312,14 +312,56 @@ test("only a change to a public page reads the binding", () => {
 test("a refused public change ends the run as failed with the site's sentence", () => {
   assert.match(parts.public_result.template, /\{% if ok == true %\}saved\{% else %\}refused\{% endif %\}$/);
   assert.equal(nextNode("public_result_branch", "saved"), "emit_output");
-  for (const other of ["refused", ""]) assert.equal(nextNode("public_result_branch", other), "write_refuse_run");
+  for (const other of ["refused", ""]) assert.equal(nextNode("public_result_branch", other), "write_refusal");
   assert.equal(parts.write_refuse_run.data.tool, "run_refuse");
   const sources = { start: { nodeId: "3", cinatra_run_id: "run" }, change_public_page: { ok: false, message: "The page changed." } };
-  assert.deepEqual(inputsFor("write_refuse_run", sources), { sentence: "The page changed.", cinatra_run_id: "run" });
+  assert.equal(refusalSentence(sources), "The page changed.");
+  assert.deepEqual(inputsFor("write_refuse_run", { start: sources.start, write_refusal: { output: "The page changed." } }),
+    { sentence: "The page changed.", cinatra_run_id: "run" });
   assert.deepEqual(inputsFor("public_result", { change_public_page: {} }), { ok: false }, "no answer is no success");
 });
 
-function walk(proposal_check, { nodeStatus, proposedFields } = {}) {
+/** What the result step of a draft write says about an answer. The template is compared whole, then read here. */
+function draftResult(step, answer) {
+  const id = step.replace("_page", "_result");
+  assert.match(parts[id].template, /#\}\{% if ok == false or success == false %\}refused\{% else %\}saved\{% endif %\}$/);
+  const values = { ...Object.fromEntries(parts[id].inputs.map(i => [i.title, i.default])),
+    ...Object.fromEntries(Object.entries(inputsFor(id, { [step]: answer })).filter(([, v]) => v !== undefined)) };
+  return values.ok === false || values.success === false ? "refused" : "saved";
+}
+
+/** The sentence of the refused write: the update's own when the update was refused, else that of the later write. */
+function refusalSentence(sources) {
+  assert.match(parts.write_refusal.template,
+    /#\}\{% if update_check == "refused" %\}\{\{ update_message \}\}\{% else %\}\{\{ publish_message \}\}\{\{ public_message \}\}\{% endif %\}$/);
+  const v = inputsFor("write_refusal", { update_result: {}, update_page: {}, publish_page: {}, change_public_page: {}, ...sources });
+  return v.update_check === "refused" ? v.update_message : (v.publish_message ?? "") + (v.public_message ?? "");
+}
+
+test("a draft write that states a refusal ends the run before anything goes public", () => {
+  const refusals = [{ ok: false, message: "Rejected" }, { success: false, message: "Rejected" }];
+  const answers = [{}, { message: "Saved" }, { ok: true }, { success: true, message: "Saved" }];
+  for (const [step, next] of [["update_page", "publish_branch"], ["publish_page", "emit_output"]]) {
+    const branch = step.replace("_page", "_result_branch");
+    assert.deepEqual(parts[step].outputs.map(o => [o.title, o.default]), [["ok", true], ["success", true], ["message", ""]]);
+    for (const answer of answers) assert.equal(nextNode(branch, draftResult(step, answer)), next);
+    for (const answer of refusals) assert.equal(nextNode(branch, draftResult(step, answer)), "write_refusal");
+    assert.equal(nextNode(branch, ""), "write_refusal", "no verdict is no saved draft");
+  }
+  assert.equal(refusalSentence({ update_result: { output: "refused" }, update_page: { message: "Rejected" } }), "Rejected");
+  assert.equal(refusalSentence({ update_result: { output: "saved" }, update_page: { message: "Saved" }, publish_page: { message: "Rejected" } }),
+    "Rejected", "the words of the saved update are not the reason");
+  const both = { ...base, nodeStatus: "draft", publish: true, proposedFields: [{ field: "title", value: "New" }] };
+  const { nodeId, instanceId, cinatra_run_id, proposedFields, publish, ...read_node } = both;
+  const result = extract(renderWrap(inputsFor("proposal_check_wrap", { start: { nodeId, instanceId, cinatra_run_id }, read_node,
+    compose_change: { proposedFields, publish }, read_binding: readBinding(both) })), check);
+  const path = walk(result, both, { update_result: "refused" });
+  assert.ok(path.includes("update_page"));
+  assert.equal(path.includes("publish_page"), false);
+  assert.equal(path.at(-1), "write_refused");
+});
+
+function walk(proposal_check, { nodeStatus, proposedFields } = {}, said = {}) {
   const road = nodeStatus === "published" && proposedFields.length ? "public" : "other";
   const path = [];
   let id = oas.start_node.$component_ref;
@@ -327,7 +369,8 @@ function walk(proposal_check, { nodeStatus, proposedFields } = {}) {
     assert.ok(!path.includes(id));
     path.push(id);
     if (parts[id].mapping) {
-      id = nextNode(id, inputsFor(id, { proposal_check, public_change_road: { output: road }, public_result: { output: "saved" } }).verdict);
+      id = nextNode(id, inputsFor(id, { proposal_check, public_change_road: { output: road }, public_result: { output: "saved" },
+        update_result: { output: said.update_result ?? "saved" }, publish_result: { output: "saved" } }).verdict);
     } else {
       const edges = oas.control_flow_connections.filter(e => e.from_node.$component_ref === id);
       assert.equal(edges.length, 1);
