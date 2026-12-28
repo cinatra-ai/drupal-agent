@@ -380,7 +380,7 @@ const refused = (result, refusal, label) => {
   assert.deepEqual(result.pages, [], label);
 };
 
-// What a public text may not hold, because the review shows only words: the body, and what the refusal calls it.
+// What a text may not hold, in public or in a draft, because the review shows only words: the body, and what the refusal calls it.
 const LIST = "a list or a quote of an unusual form", EMPTY = "an empty paragraph, heading or list item";
 const NOT_WORDS = [
   ["a link", "<p>Read <a href='/a'>the plan</a>.</p>"],
@@ -577,6 +577,11 @@ test("on such a page nothing else changes, in public or in a draft", () => {
     refused(bodyChange(numbered, bullets, patch), only("a numbered list"), "to bullets");
     refused(bodyChange(bullets, numbered, patch), text("a numbered list"), "to numbers");
   }
+  for (const patch of [{}, DRAFT, PUBLISH]) {
+    refused(bodyChange("<blockquote><p>A</p><p>B</p></blockquote>", "<blockquote><p>A</p></blockquote><p>B</p>", patch), only("a quote"), "out of a quote");
+    refused(bodyChange("<blockquote><p>A</p></blockquote><p>B</p>", "<blockquote><p>A</p><p>B</p></blockquote>", patch), only("a quote"), "into a quote");
+    refused(bodyChange("<p>Old</p>", "\u00a0", patch), empty.refusal);
+  }
   for (const [what, body] of [["formatted words", "<p><i>A</i></p>"], ["a quote", "<blockquote>A</blockquote>"], ["a numbered list", "<ol><li>A</li></ol>"]]) {
     for (const patch of [{}, DRAFT, PUBLISH]) refused(bodyChange("<p>B</p>", "<p>B</p>" + body, patch), text(what), what);
     for (const patch of [{}, DRAFT, PUBLISH]) {
@@ -622,6 +627,17 @@ test("a draft with a part in which a paragraph can be mere text does not change"
     refused(bodyChange(before, null, { ...DRAFT, proposedFields: both }), page(what), part);
     // Its title alone can change: the text stays.
     assert.equal(bodyChange(before, null, { ...DRAFT, proposedFields: [title] }).writeStep, "update", part);
+  }
+});
+
+test("a draft with a field that has a second stored value does not go public", () => {
+  const good = withBinding({ ...base, ...PUBLISH, body: "<p>Old</p>", fieldValues: [] });
+  const dates = (parts) => ({ ...good, pageFields: { ...good.pageFields, field_dates: "2027-01-01" }, storedFields: { ...good.storedFields, field_dates: parts } });
+  for (const proposedFields of [[], [title]]) {
+    const read = (parts) => extract(renderWrap({ ...dates(parts), proposedFields }));
+    refused(read([{ value: "2027-01-01", end_value: "2027-01-05" }]), page("a field with a second value", "publish"));
+    refused(read([{ value: "2027-01-01" }, { value: "2027-02-01", minutes: 30 }]), page("a field with a second value", "publish"));
+    for (const more of [{}, { format: "plain_text" }, { end_value: null }, { end_value: "" }]) assert.equal(read([{ value: "2027-01-01", ...more }]).verdict, "write");
   }
 });
 
