@@ -254,6 +254,7 @@ test("all outputs share the proposal check and have defaults", () => {
   const prefix = check.output_values.verdict.split("proposal | .verdict")[0];
   for (const output of check.outputs) {
     assert.ok(Object.hasOwn(output, "default"));
+    if (output.title === "pageTitle") continue;
     assert.ok(check.output_values[output.title].startsWith(prefix));
   }
 });
@@ -261,7 +262,7 @@ test("all outputs share the proposal check and have defaults", () => {
 test("proposal text outside JSON leaves the refusal defaults", () => {
   const result = extract("invalid", check, true);
   assert.deepEqual(result, { verdict: "", refusal: malformed.refusal, writeStep: "",
-    instanceId: "", nodeId: "", fieldsJson: "", expectedBindingJson: "", pages: [], changes: [] });
+    instanceId: "", nodeId: "", fieldsJson: "", expectedBindingJson: "", pageTitle: "", pages: [], changes: [] });
   assert.equal(nextNode("proposal_branch", result.verdict), "proposal_refuse_run");
   assert.deepEqual(parts.proposal_branch.mapping, { write: "write", no_change: "no_change" });
   assert.equal(check.retry, false);
@@ -474,18 +475,32 @@ test("the title and every other field are reviewed exactly as they are stored, w
   const good = withBinding({ ...base, nodeStatus: "draft", publish: true, proposedFields: [] });
   const stored = extract(renderWrap({ ...good, pageFields: { title: "<support>", body: "Contact <support>", field_a: "Contact <support>", field_b: "<support>", field_c: " \u200b" } }));
   assert.deepEqual(shown(stored), [["title", "", "<support>"], ["body", "", "Contact <support>"], ["field_a", "", "Contact <support>"], ["field_b", "", "<support>"]]);
+  // Tags that do not close in order are no markup of a page: the text is shown as it is stored.
+  for (const text of ["Use the <code> element", "<p>Use the <b> tag</p>", "One </p> two", "<p>One<p>two"]) {
+    const [row] = shown(extract(renderWrap({ ...good, pageFields: { title: "", body: text } })));
+    assert.deepEqual(row, ["body", "", text]);
+  }
+  assert.deepEqual(shown(extract(renderWrap({ ...good, pageFields: { title: "", body: "<p>One<br>two <b>three</b></p>" } }))), [["body", "", "One two three"]]);
   // The only text of a page is a tag that is no HTML element.
   const lone = extract(renderWrap({ ...good, pageFields: { title: "", body: "<support>" } }));
   assert.deepEqual(shown(lone), [["body", "", "<support>"]]);
 });
 
-test("a draft that goes public is named by the title that was read with the binding", () => {
-  const good = withBinding({ ...base, nodeStatus: "draft", publish: true, proposedFields: [] });
-  const [filed] = extract(renderWrap({ ...good, title: "Earlier", pageFields: { ...good.pageFields, title: "Now" } })).pages;
-  assert.equal(filed.title, "Now");
-  const { page, excerpts } = JSON.parse(filed.content);
-  assert.equal(page.title, "Now");
-  assert.equal(excerpts[0].proposed, "Now");
+test("the review names the page by the title that was read with the binding", () => {
+  for (const patch of [{}, { nodeStatus: "draft" }, { nodeStatus: "draft", publish: true }, { nodeStatus: "draft", publish: true, proposedFields: [] }]) {
+    const good = withBinding({ ...base, proposedFields: [{ field: "body", value: "New" }], ...patch });
+    const answer = extract(renderWrap({ ...good, title: "Earlier", pageFields: { ...good.pageFields, title: "Now" } }));
+    assert.equal(answer.pageTitle, "Now");
+    assert.equal(answer.pages[0].title, "Now");
+    const { page, excerpts } = JSON.parse(answer.pages[0].content);
+    assert.equal(page.title, "Now");
+    assert.ok(excerpts.every(e => e.region !== "title" || e.proposed === "Now"));
+    // A site that returns no title leaves the name of the first read.
+    if (patch.publish) continue;
+    const { title: _, ...rest } = good.pageFields;
+    const unnamed = extract(renderWrap({ ...good, pageFields: rest }));
+    assert.deepEqual([unnamed.pageTitle, unnamed.pages[0].title], ["Old", "Old"]);
+  }
 });
 
 function walk(proposal_check, result = "saved") {

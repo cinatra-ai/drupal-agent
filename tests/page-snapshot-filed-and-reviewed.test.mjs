@@ -415,8 +415,8 @@ test("S5 the filing step names the filed revision to the review step, the flow's
   assert.equal(gate.metadata.cinatra.a2uiSurfaceId, "drupal-agent:page-review");
   assert.ok(titles(gate.inputs).includes("reviewTargets"), "the review step declares the input its marker names");
   assertEdge("page_review_gate", "reviewTargets", "file_page", "reviewTargets");
-  assertEdge("page_review_gate", "pageTitle", "read_node", "title");
-  assert.equal(edgesInto("page_review_gate", "pageTitle").length, 1, "the title the review shows has one source, the read step");
+  assertEdge("page_review_gate", "pageTitle", "proposal_check", "pageTitle");
+  assert.equal(edgesInto("page_review_gate", "pageTitle").length, 1, "the title the review shows has one source, the check that reads it with the binding");
 
   assert.equal(edgesInto("page_review_gate", "reviewTargets").length, 1);
   assert.equal(gate.metadata.cinatra.requiresApproval, true);
