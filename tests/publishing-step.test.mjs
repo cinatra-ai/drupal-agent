@@ -55,7 +55,8 @@ for (const [id, [tool, ...extra]] of Object.entries(writes)) {
     assert.equal(node.component_type, "ApiNode");
     assert.equal(node.url, "{{CINATRA_BASE_URL}}/api/agents/passthrough");
     assert.equal(node.http_method, "POST");
-    assert.deepEqual(cinatraOf(node), {
+    const { description: _description, ...declared } = cinatraOf(node);
+    assert.deepEqual(declared, {
       riskClass: "write", requiresApproval: false, publishes: true, packageName: pkg.name,
     });
     const keys = ["instanceId", "nodeId", ...extra];

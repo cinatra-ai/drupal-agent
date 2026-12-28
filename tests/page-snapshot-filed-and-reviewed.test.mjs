@@ -500,6 +500,23 @@ test("two regions share the limit of 200 excerpts and keep the last words", () =
   assert.equal(raw.excerpts.at(-1).proposed, "Word198 Word199 Word200 Word201 Word202 Word203 Word204");
 });
 
+test("the limit of 200 excerpts never puts words under another field", () => {
+  const long = Array.from({ length: 205 }, (_, i) => "<p>Word" + i + "</p>").join("");
+  for (const count of [199, 200, 205]) {
+    const { raw } = form([
+      { field: "body", value: long.split("</p>").slice(0, count).join("</p>") + "</p>" },
+      { field: "field_note", value: "<p>First note</p><p>Second note</p>" },
+      { field: "field_other", value: "Other words" },
+    ], { fieldValues: [{ field: "field_note", value: "Note" }, { field: "field_other", value: "Other" }] });
+    assert.equal(raw.excerpts.length, 200);
+    const words = (region) => raw.excerpts.filter((e) => e.region === region).map((e) => e.proposed).join(" ");
+    assert.equal(words("body"), Array.from({ length: count }, (_, i) => "Word" + i).join(" "));
+    assert.equal(words("field_note"), "First note Second note");
+    assert.equal(words("field_other"), "Other words");
+    assert.deepEqual([...new Set(raw.excerpts.map((e) => e.region))], ["body", "field_note", "field_other"]);
+  }
+});
+
 test("a draft that goes public without a text change is filed with its whole text", () => {
   const { raw, parsed, proposal_check } = form([], {
     title: "Opening hours",
@@ -525,14 +542,41 @@ test("a changed draft that also goes public is filed with its changes only", () 
   ]);
 });
 
-test("a draft whose body was not read does not go public", () => {
-  const answer = extract(renderWrap(inputsFor("proposal_check_wrap", {
-    start: { nodeId: "7", instanceId: "site" },
-    read_binding: {},
-    read_node: { title: "Title", body: "", fieldValues: [], missingFields: ["body"], nodeStatus: "draft", error: { code: "" }, address: "" },
-    compose_change: { proposedFields: [], publish: true },
-  })));
+/** The check's answer for a draft that the person asked to publish. */
+const publishing = (read, proposedFields = []) => extract(renderWrap(inputsFor("proposal_check_wrap", {
+  start: { nodeId: "7", instanceId: "site" },
+  read_binding: {},
+  read_node: { title: "Title", body: "", fieldValues: [], missingFields: [], nodeStatus: "draft", error: { code: "" }, address: "", ...read },
+  compose_change: { proposedFields, publish: true },
+})));
+const assertNotPublished = (answer, refusal = "The page could not be read, so no edit can be saved.") => {
   assert.equal(answer.verdict, "refused");
-  assert.equal(answer.refusal, "The page could not be read, so no edit can be saved.");
+  assert.equal(answer.refusal, refusal);
+  assert.equal(answer.publishAfter, "no");
   assert.deepEqual(answer.pages, []);
+};
+
+test("a draft whose body was not read does not go public, also with another field changed", () => {
+  assertNotPublished(publishing({ missingFields: ["body"] }));
+  assertNotPublished(publishing({ missingFields: ["body"] }, [{ field: "title", value: "New title" }]));
+});
+
+test("a draft without any word does not go public, because there is nothing to show", () => {
+  for (const body of ["", "<p><img src='/a.png' alt='Door'></p>", "<p>&nbsp;</p><!-- note -->"]) {
+    assertNotPublished(publishing({ title: "", body, fieldValues: [{ field: "field_note", value: " " }] }));
+  }
+  assert.equal(publishing({ title: "", body: "<p>Word</p>" }).writeStep, "publish");
+});
+
+test("a draft with more fields than excerpts does not go public", () => {
+  const fieldValues = Array.from({ length: 199 }, (_, i) => ({ field: "field_" + i, value: "Word" }));
+  assertNotPublished(publishing({ body: "Body", fieldValues }), "The change is too long to be released, so nothing was saved.");
+  assert.equal(publishing({ body: "Body", fieldValues: fieldValues.slice(1) }).pages.length, 1);
+});
+
+test("a write step declares no success value: the connector answers a failed save with an error", () => {
+  for (const id of ["update_page", "publish_page"]) {
+    assert.deepEqual(titles(part(id).outputs), ["message"]);
+    assert.match(part(id).metadata.cinatra.description, /never with a result/);
+  }
 });
