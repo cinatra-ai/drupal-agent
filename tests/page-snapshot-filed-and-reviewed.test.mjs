@@ -615,6 +615,8 @@ test("nothing goes public with a changed picture or a new empty passage, because
     body("<p>Keep</p><p>New <drupal-media data-entity-uuid='1'></drupal-media></p>"),
     body("<p>Keep</p><p>New <custom-box></custom-box></p>"),
     body("<p>Keep</p><p></p>"),
+    body(read.body + "<ul><li></li></ul>"),
+    body(read.body + "<ul><li><p></p></li></ul>"),
     body("<p>Keep</p><p>New</p>"),
     body("<p>Keep</p><p><img src='/a.png' alt='Door'></p><p>Old <img src='/c.png'></p><p>New <img src='/c.png'></p>"),
     [{ field: "field_note", value: "Note <img src='/b.png'>" }],
@@ -650,6 +652,8 @@ test("an ordinary change of words beside an empty paragraph or a picture goes pu
       ["<p>First</p>\n" + kept + "\n<p>A</p>\n", kept + "\n<p>A</p>\n"],
       ["<p>A</p>\n" + kept + "\n<p>Last</p>\n", "<p>A</p>\n" + kept + "\n"],
       ["<ul><li>A</li></ul>" + kept, "<p>A</p>" + kept],
+      [kept + "<ul><li><p>A</p></li></ul>", kept + "<ul><li><p>A</p></li>\n<li class='b'>\n<p>B</p></li></ul>"],
+      ["<p>A</p>" + kept, "<p>A</p>" + kept + "<ul><li><p>B</p></li></ul>"],
     ]) {
       const read = { title: "Hours", body: before, fieldValues: [] };
       const change = [{ field: "body", value: after }];
