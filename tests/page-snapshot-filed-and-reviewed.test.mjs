@@ -289,7 +289,7 @@ test("S2 the read step reads the node and composes its public address", () => {
   assertEdge("read_node", "nodeId", "start", "nodeId");
   assertEdge("read_node", "agent_run_id", "start", "cinatra_run_id");
 
-  assert.deepEqual(titles(node.outputs), ["title", "body", "fieldValues", "address", "error", "nodeStatus", "nodeBundle", "nodeLanguage"]);
+  assert.deepEqual(titles(node.outputs), ["title", "body", "bodyRead", "fieldValues", "address", "error", "nodeStatus", "nodeBundle", "nodeLanguage"]);
   assert.equal(declared(node.outputs, "nodeLanguage").type, "string");
   assert.equal(declared(node.outputs, "title").type, "string");
   assert.equal(declared(node.outputs, "body").type, "string");
@@ -308,7 +308,7 @@ test("S3 the compose step answers the proposed fields and the page form, with on
   assert.equal(node.metadata.cinatra.riskClass, "read_only");
 
   assertEdge("compose_change", "instructions", "start", "instructions");
-  for (const output of ["title", "body", "fieldValues", "address", "error"]) {
+  for (const output of ["title", "body", "bodyRead", "fieldValues", "address", "error"]) {
     assertEdge("compose_change", output, "read_node", output);
   }
 

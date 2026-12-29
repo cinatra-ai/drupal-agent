@@ -22,6 +22,7 @@ const START = { nodeId: "7", cinatra_run_id: "run-1" };
 const READ = {
   title: "Opening hours",
   body: "<p>We open at nine.</p>",
+  bodyRead: "yes",
   fieldValues: [{ field: "field_note", value: "Winter" }],
   address: "https://www.example.org/node/7",
   error: { code: "", message: "" },
@@ -46,7 +47,6 @@ const NEEDED = [
   ["proposedFields", "compose_change", "the list of the changes"],
   ["pageForm", "compose_change", "the comparison of the old and the new text"],
   ["title", "read_node", "the page's title"],
-  ["body", "read_node", "the page's text"],
   ["fieldValues", "read_node", "the page's other fields"],
   ["nodeStatus", "read_node", "whether the page is public"],
   ["nodeLanguage", "read_node", "the page's language"],
@@ -92,6 +92,7 @@ function run({ read = {}, composed = {}, wrote = SAVED, handOver = (text) => tex
   };
   const steps = [];
   const ran = ["start", "read_node"];
+  const given = {};
   let sentence = null;
   let at = "compose_change";
   for (;;) {
@@ -104,8 +105,9 @@ function run({ read = {}, composed = {}, wrote = SAVED, handOver = (text) => tex
       }
     }
     steps.push(at);
+    given[at] = inputs;
     if (node.component_type === "EndNode") {
-      return { steps, sentence, end: Object.fromEntries(node.outputs.map((o) => [o.title, o.title in inputs ? inputs[o.title] : o.default])) };
+      return { steps, sentence, given, end: Object.fromEntries(node.outputs.map((o) => [o.title, o.title in inputs ? inputs[o.title] : o.default])) };
     }
     let branch;
     if (node.component_type === "PluginTemplateNode") values[at] = { output: at === "answers_wrap" ? handOver(renderTemplate(node.template, inputs)) : renderTemplate(node.template, inputs) };
@@ -181,11 +183,70 @@ test("A5 an answer that is there goes on, whatever it says: the later steps judg
   }
 });
 
+test("A5a the language is asked for only when a proposed field of a public page differs", () => {
+  const read = { nodeLanguage: null };
+  const same = [
+    { field: "title", value: READ.title },
+    { field: "body", value: READ.body },
+    { field: "field_note", value: "Winter" },
+  ];
+  for (const proposedFields of [[same[0]], same]) assert.ok(run({ read, composed: { proposedFields } }).steps.includes("load_node"));
+  for (const [stored, value] of [[5, "5"], ["5", 5]]) {
+    assert.ok(run({ read: { ...read, fieldValues: [{ field: "field_n", value: stored }] }, composed: { proposedFields: [{ field: "field_n", value }] } }).steps.includes("load_node"));
+  }
+  for (const entry of [
+    { field: "title", value: "New" },
+    { field: "body", value: "" },
+    { field: "field_note", value: "Winter " },
+    { field: "field_other", value: "" },
+  ]) {
+    assertStopped(run({ read, composed: { proposedFields: [...same, entry] } }), missing("the page's language"));
+  }
+  // The comparison is the one of the check after the write, word for word.
+  const defs = (step) => Object.values(parts[step].output_values).map((v) => new Map(v.split(/(?=\bdef \w+)/).filter((x) => x.startsWith("def ")).map((x) => [x.match(/^def \w+/)[0], x.slice(0, x.lastIndexOf(";") + 1)])));
+  const [after] = defs("outcome_check");
+  for (const before of defs("answers_check")) {
+    for (const name of ["zeros", "jsnum", "hex2", "jsstr", "jsindex", "jsjson", "textof", "current", "replaced"]) {
+      assert.ok(before.has(`def ${name}`), name);
+      assert.equal(before.get(`def ${name}`), after.get(`def ${name}`), name);
+    }
+  }
+});
+
 test("A5b a write that is refused ends with its own sentence", () => {
   const reason = "The page changed since it was read.";
   const result = run({ wrote: { nodeId: "7", changes: [], reason, outcome: "refused" } });
   assert.equal(result.sentence, reason);
   assert.deepEqual(result.end, { nodeId: "7", changes: [], reason });
+});
+
+const OVERWRITES = "the page's present text, which this change would overwrite";
+
+test("A5c a change of the body stops when the read did not get the body", () => {
+  const body = { field: "body", value: "" };
+  for (const read of [{ body: "", bodyRead: "no" }, { body: "", bodyRead: null }, { body: null }]) {
+    assertStopped(run({ read, composed: { proposedFields: [body] } }), missing(OVERWRITES));
+    assertStopped(run({ read, composed: { proposedFields: [...COMPOSED.proposedFields, body] } }), missing(OVERWRITES));
+  }
+});
+
+test("A5d a change of other fields goes on when the read did not get the body, and the write gets no body to save", () => {
+  for (const read of [{ body: "", bodyRead: "no" }, { body: "", bodyRead: null }, { body: null }]) {
+    const result = run({ read });
+    assert.deepEqual(result.steps.filter((s) => ACTS.includes(s)), ACTS);
+    assert.deepEqual(result.given.load_node.proposedFields, [{ field: "title", value: "Opening hours and holidays" }]);
+    assert.equal(result.sentence, null);
+  }
+  // What the write step saves is built from that list alone.
+  assert.match(parts.load_node.data.system, /Apply only the fields explicitly requested; build fields from proposedFields\./);
+  assert.match(parts.load_node.data.system, /Build expectedFields only from the actual earlier read, for exactly the fields being edited\./);
+});
+
+test("A5e the read step says whether it got the body, and the compose step names a wanted change of a body it does not know", () => {
+  assert.match(parts.read_node.data.system, /`bodyRead` \u2014 `yes` when the read carries `body`, also an empty one; `no` when it carries no `body`\./);
+  assert.match(parts.compose_change.data.user, /- bodyRead: \{\{ bodyRead \}\}/);
+  assert.match(parts.compose_change.data.system, /When the instructions then ask for a change of the body, answer one item for `body` with the empty string as its value/);
+  assert.equal(run().given.compose_change.bodyRead, "yes");
 });
 
 test("A6 a check that cannot run ends the run before the snapshot", () => {
