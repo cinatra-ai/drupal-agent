@@ -32,8 +32,11 @@ const withBinding = (input) => {
   return { ...input, binding, pageFields: fields, storedFields: stored_fields };
 };
 
+/** Why a run changes nothing. */
+const UNCHANGED = "No change was made: the page already has what was asked for, or the request is too vague or names nothing that this agent can change.";
+
 function accepts(fields) {
-  return { verdict: fields.length ? "write" : "no_change", refusal: "", fields };
+  return { verdict: fields.length ? "write" : "no_change", refusal: fields.length ? "" : UNCHANGED, fields };
 }
 
 function refuses(refusal) {
@@ -306,6 +309,43 @@ test("a page is changed only from the state that was read with the binding", () 
   }
 });
 
+test("the composer hands over every request, and the check decides", () => {
+  const { system } = parts.compose_change.data;
+  // A value that the page already has, something the read did not return, and a vague request.
+  assert.match(system, /into an item of `proposedFields`, also when the field already holds the requested value/);
+  assert.match(system, /did not return, for example a picture, a tag or the author, return an item with that field's name/);
+  assert.match(system, /A request to publish this page is never an item: only `publish` says it\./);
+  assert.match(system, /too vague to translate into a concrete field change safely, never guess \(Rule 1\): return no item at all and set `publish` to false/);
+  assert.doesNotMatch(system, /needs no change|no field needs a change|use only `title`/);
+  for (const nodeStatus of ["published", "draft"]) for (const publish of [true, false]) for (const field of ["field_image", "author"]) {
+    for (const beside of [[], [title]]) {
+      const proposedFields = [...beside, { field, value: "Another one" }];
+      refused(extract(renderWrap(withBinding({ ...base, nodeStatus, publish, proposedFields }))), malformed.refusal, `${nodeStatus} ${publish} ${field}`);
+    }
+  }
+});
+
+test("a requested value counts as already there only when the site stores it", () => {
+  const same = [{ field: "title", value: "Old" }];
+  for (const nodeStatus of ["published", "draft"]) for (const publish of [true, false]) {
+    const good = withBinding({ ...base, nodeStatus, publish, proposedFields: same });
+    const answer = (patch = {}) => extract(renderWrap({ ...good, ...patch })), label = `${nodeStatus} ${publish}`;
+    const release = nodeStatus === "draft" && publish;
+    assert.deepEqual([answer().verdict, answer().writeStep, answer().refusal], release ? ["write", "publish", ""] : ["no_change", "", UNCHANGED], label);
+    const later = held({ ...good.pageFields, title: "Saved meanwhile" }), other = { ...good.pageFields };
+    delete other.title;
+    for (const patch of [later, { ...later, proposedFields: [...same, { field: "field_note", value: "New" }] }, held(other)]) {
+      refused(answer(patch), read.refusal, label);
+    }
+    // The answer that nothing is to be changed needs the page's status too.
+    for (const proposedFields of [same, []]) {
+      for (const patch of [{ binding: { ...good.binding, published: nodeStatus === "draft" } }, { binding: null }, { pageFields: null }]) {
+        refused(answer({ proposedFields, ...patch }), read.refusal, label);
+      }
+    }
+  }
+});
+
 test("a draft that goes public is reviewed with every stored field that has text, also one the model left out", () => {
   const good = withBinding({ ...base, nodeStatus: "draft", publish: true, fieldValues: [] });
   const stored = { ...good.pageFields, body: "<p>Stored</p>", field_note: "Confidential", field_count: 3,
@@ -344,12 +384,21 @@ test("the page is read with its binding before the check, on every run", () => {
     { instanceId: "site", nodeId: "3", agent_run_id: "run" });
 });
 
+/** The sentence of the refusal step for its three inputs: the first message with words, or else the step's own. */
+function writeRefusal(values) {
+  const { template } = parts.write_refusal;
+  assert.match(template, /#\}\{\{ (?:\(\w+_message or ""\) \| trim or ){3}"[^"]+" \}\}$/);
+  const [, names, own] = template.match(/#\}\{\{ (.*) or "([^"]+)" \}\}$/);
+  return [...names.matchAll(/\((\w+) or ""\)/g)].map(([, name]) => (values[name] ?? "").trim()).find(Boolean) ?? own;
+}
+
 test("only a write that states its success is a saved page, and the site's sentence ends every other run", () => {
   assert.equal(nextNode("write_result_branch", "saved"), "emit_output");
   for (const other of ["refused", ""]) assert.equal(nextNode("write_result_branch", other), "write_refusal");
   assert.equal(parts.write_refuse_run.data.tool, "run_refuse");
-  assert.match(parts.write_refusal.template,
-    /#\}\{\{ update_message or "" \}\}\{\{ public_message or "" \}\}\{\{ publish_message or "" \}\}$/);
+  const unverified = "It could not be verified that the page was saved. Look at the page before you try again.";
+  assert.equal(parts.write_refuse_run.inputs.find(i => i.title === "sentence").default, unverified);
+  assert.equal(parts.write_refused.inputs.find(i => i.title === "reason").default, unverified);
   for (const step of WRITES) {
     assert.deepEqual(parts[step].outputs.map(o => [o.title, o.default]), [["ok", false], ["message", ""]], step);
     assert.equal(writeResult(step, { ok: true }), "saved", step);
@@ -357,6 +406,15 @@ test("only a write that states its success is a saved page, and the site's sente
       assert.equal(writeResult(step, answer), "refused", `${step} ${JSON.stringify(answer)}`);
     }
     const others = Object.fromEntries(WRITES.map(id => [id, {}]));
+    // The sentence that the person reads, up to the final message.
+    for (const [answer, sentence] of [
+      [{ ok: false, message: "The page changed." }, "The page changed."], [{ ok: false }, unverified], [{ ok: false, message: "" }, unverified],
+      [{ ok: false, message: " \n" }, unverified], [{ ok: false, message: null }, unverified], [{}, unverified],
+    ]) {
+      const output = writeRefusal(inputsFor("write_refusal", { ...others, [step]: answer })), sources = { start: { nodeId: "3", cinatra_run_id: "run" }, write_refusal: { output } };
+      assert.equal(inputsFor("write_refuse_run", sources).sentence, sentence, `${step} ${JSON.stringify(answer)}`);
+      assert.deepEqual(JSON.parse(renderMessage(parts.write_refused, inputsFor("write_refused", sources))), { nodeId: "3", changes: [], reason: sentence });
+    }
     assert.deepEqual(inputsFor("write_refusal", { ...others, [step]: { message: "The page changed." } }),
       { update_message: "", public_message: "", publish_message: "", [PORTS[step] + "_message"]: "The page changed." });
   }
@@ -894,7 +952,7 @@ for (const [nodeStatus, changed, publish, writes] of [
         const ports = id === "end" ? parts.end.outputs : parts.emit_output.inputs;
         const values = { ...Object.fromEntries(ports.map(i => [i.title, i.default])),
           ...inputsFor(id, { proposal_check: result }) };
-        assert.deepEqual(values, { nodeId: "3", changes, reason: "" });
+        assert.deepEqual(values, { nodeId: "3", changes, reason: expected.length ? "" : UNCHANGED });
         if (id === "emit_output") assert.deepEqual(JSON.parse(renderMessage(parts[id], values)), values);
       }
     });

@@ -4,7 +4,7 @@ This WayFlow leaf agent edits one Drupal node. Read the repo guidance and the `r
 
 ## Review and repair
 
-`read_node` uses `drupal_node_get`. `read_binding` then reads the state of the page that the write is bound to. Only `compose_change` proposes values. It sets `publish` only for an explicit user request to publish this page.
+`read_node` uses `drupal_node_get`. `read_binding` then reads the state of the page that the write is bound to. Only `compose_change` proposes values. It hands over every requested change, except one that is too vague, also for a value that the page already has or a field that the agent cannot change. The check then drops or refuses it. It sets `publish` only for an explicit user request to publish this page.
 
 `cinatra.lifecycle.repairCapable` lets Cinatra dispatch a new run with reviewer findings in `instructions` once the installed template carries that declaration. Change only fields named in actionable findings. A correction or reviewer finding never requests publication. Skip review and writes when nothing changes and no publication is due.
 
@@ -41,7 +41,7 @@ The agent emits a single final assistant message containing a JSON object:
 }
 ```
 
-The caller parses the final message in `task.history`. Successful runs have an empty `reason`. The diff compares the values read with the values sent. For an unpublished page, `changes` holds what was sent even if Drupal formats it differently. Publish-only and unchanged results have an empty diff.
+The caller parses the final message in `task.history`. A run that saved something has an empty `reason`. A run that ends without a change says so in `reason`. The diff compares the values read with the values sent. For an unpublished page, `changes` holds what was sent even if Drupal formats it differently. Publish-only and unchanged results have an empty diff.
 
 ## Writes
 
@@ -58,7 +58,7 @@ The caller parses the final message in `task.history`. Successful runs have an e
 - The check looks at the finished excerpts (`shown`) before it answers. It joins none of them. More than 200 of them are refused, because the page view reads no more. `anchors` compares at most 200 parts on a side, so in a longer stretch between two changes every part can count as changed. An excerpt with the same words on both sides is refused too, for example a paragraph that becomes a heading: the page view has no way to show it.
 - The page view draws a line break in a field as a space. So a field keeps its line breaks and unusual white space when it changes (`rebroken`), and only the words between two of them change.
 - The title and every `field_` are in the review exactly as they are stored, with any tags as text. An invisible character in one of them is refused when that field changes, in the old and in the new text, or when the page goes public.
-- The connector answers a refused write as `ok: false` with a sentence. `write_result` takes only the boolean `ok: true` as saved. `write_refuse_run` fails the run with that sentence.
+- The connector answers a refused write as `ok: false` with a sentence. `write_result` takes only the boolean `ok: true` as saved. `write_refuse_run` fails the run with that sentence, or with a sentence of its own when the answer has none.
 - Never send status, create a node or write a page without its binding. A failed call stops the run. A write that could not be verified may have been saved. Inspect the page before retrying.
 
 ## Timeout

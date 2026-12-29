@@ -89,7 +89,7 @@ test("the check uses the start IDs and the actual read", () => {
   assert.match(parts.read_node.data.system, /nodeLanguage.*langcode/);
   assert.match(parts.compose_change.data.system, /Apply only changes explicitly requested/);
   for (const id of ["emit_output", "end"]) {
-    assert.deepEqual(edgesInto(id), ["proposal_check.changes->changes", "proposal_check.nodeId->nodeId"]);
+    assert.deepEqual(edgesInto(id), ["proposal_check.changes->changes", "proposal_check.nodeId->nodeId", "proposal_check.refusal->reason"]);
     const ports = id === "end" ? parts.end.outputs : parts.emit_output.inputs;
     assert.deepEqual(ports.find(port => port.title === "reason"), { title: "reason", type: "string", default: "" });
   }
