@@ -34,6 +34,9 @@ const ROAD = [
   "start",
   "read_node",
   "compose_change",
+  "answers_wrap",
+  "answers_check",
+  "answers_branch",
   "file_page",
   "gather_page_review",
   "page_review_gate",
@@ -227,7 +230,7 @@ const DRUPAL_FIXTURE_FORM = {
 
 // ---------------------------------------------------------------------------
 
-test("S1 the fourteen steps stand on one road to the outcome check, the write step after the review", () => {
+test("S1 the steps stand on one road to the outcome check, the write step after the review; a missing answer leaves it before the snapshot", () => {
   assert.deepEqual(
     (oas.nodes ?? []).map((n) => n.$component_ref),
     ROAD,
@@ -249,7 +252,8 @@ test("S1 the fourteen steps stand on one road to the outcome check, the write st
     ["outcome_refused", "end"],
     ["emit_output", "end"],
   ];
-  assert.deepEqual(edges, expected, "fourteen control edges, in exactly this order");
+  expected.splice(expected.findIndex(([from]) => from === "answers_branch") + 1, 0, ["answers_branch", "outcome_refuse_run"]);
+  assert.deepEqual(edges, expected, "the control edges, in exactly this order");
   assert.equal(oas.start_node.$component_ref, "start");
   assert.ok(
     ROAD.indexOf("load_node") > ROAD.indexOf("page_review_gate") &&

@@ -48,8 +48,10 @@ const KEYS = ["outcome", "reason", "changes", "proposedFields", "title", "body",
 const TEXT_KEYS = ["outcome", "reason", "title", "body", "nodeStatus"];
 const FALLBACK = "The write step's outcome could not be checked, so nothing is known to be saved.";
 
+// The check in front of the page snapshot ends a run before the write (tests/answers-before-the-write.test.mjs).
+const writeEdges = oas.data_flow_connections.filter((e) => e.source_node.$component_ref !== "answers_check");
 const edgesInto = (node) =>
-  oas.data_flow_connections
+  writeEdges
     .filter((e) => e.destination_node.$component_ref === node)
     .map((e) => `${e.source_node.$component_ref}.${e.source_output}->${e.destination_input}`)
     .sort();
@@ -154,7 +156,7 @@ const DIFF = [{ field: "title", before: "Opening hours", after: "Opening hours a
  */
 function runAfterWrite(answer, { proposedFields = PROPOSAL, read = READ } = {}) {
   const load = { nodeId: "3", outcome: "", reason: "", changes: [], ...answer };
-  const sources = { start: { cinatra_run_id: "run-1" }, load_node: load, compose_change: { proposedFields }, read_node: read };
+  const sources = { start: { cinatra_run_id: "run-1", nodeId: load.nodeId }, load_node: load, compose_change: { proposedFields }, read_node: read };
   const wrapInputs = {};
   for (const input of parts[WRAP].inputs) {
     const edge = oas.data_flow_connections.find((e) => e.destination_node.$component_ref === WRAP && e.destination_input === input.title);
@@ -168,7 +170,7 @@ function runAfterWrite(answer, { proposedFields = PROPOSAL, read = READ } = {}) 
   const outputsOf = { ...sources, [CHECK]: checked };
   const inputsOf = (node) =>
     Object.fromEntries(
-      oas.data_flow_connections
+      writeEdges
         .filter((e) => e.destination_node.$component_ref === node)
         .map((e) => [e.destination_input, outputsOf[e.source_node.$component_ref][e.source_output]]),
     );
@@ -350,9 +352,9 @@ test("O3 the check follows the write step as flow steps, reads its outcome, the 
   assert.deepEqual(edgesInto(CHECK), ["outcome_check_wrap.output->text"]);
   assert.deepEqual(edgesInto(BRANCH), ["outcome_check.verdict->verdict"]);
   assert.deepEqual(edgesInto(REFUSE_RUN), ["outcome_check.reason->sentence", "start.cinatra_run_id->cinatra_run_id"]);
-  assert.deepEqual(edgesInto(REFUSED), ["load_node.nodeId->nodeId", "outcome_check.reason->reason"]);
+  assert.deepEqual(edgesInto(REFUSED), ["load_node.nodeId->nodeId", "outcome_check.reason->reason", "start.nodeId->nodeId"]);
   assert.deepEqual(edgesInto(EMIT), ["load_node.changes->changes", "load_node.nodeId->nodeId", "load_node.reason->reason"]);
-  assert.deepEqual(edgesInto("end"), ["load_node.changes->changes", "load_node.nodeId->nodeId", "outcome_check.reason->reason"]);
+  assert.deepEqual(edgesInto("end"), ["load_node.changes->changes", "load_node.nodeId->nodeId", "outcome_check.reason->reason", "start.nodeId->nodeId"]);
   assert.equal(
     parts[REFUSED].message,
     parts[EMIT].message.replace("{{ changes }} ", "").replace('{{ changes | tojson }}', "[]"),

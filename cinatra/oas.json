@@ -67,7 +67,8 @@
             }
           }
         }
-      }
+      },
+      "default": []
     },
     {
       "title": "reason",
@@ -86,6 +87,15 @@
     },
     {
       "$component_ref": "compose_change"
+    },
+    {
+      "$component_ref": "answers_wrap"
+    },
+    {
+      "$component_ref": "answers_check"
+    },
+    {
+      "$component_ref": "answers_branch"
     },
     {
       "$component_ref": "file_page"
@@ -144,13 +154,55 @@
     },
     {
       "component_type": "ControlFlowEdge",
-      "name": "compose_change_to_file_page",
+      "name": "compose_change_to_answers_wrap",
       "from_node": {
         "$component_ref": "compose_change"
       },
       "to_node": {
-        "$component_ref": "file_page"
+        "$component_ref": "answers_wrap"
       }
+    },
+    {
+      "component_type": "ControlFlowEdge",
+      "name": "answers_wrap_to_answers_check",
+      "from_node": {
+        "$component_ref": "answers_wrap"
+      },
+      "to_node": {
+        "$component_ref": "answers_check"
+      }
+    },
+    {
+      "component_type": "ControlFlowEdge",
+      "name": "answers_check_to_answers_branch",
+      "from_node": {
+        "$component_ref": "answers_check"
+      },
+      "to_node": {
+        "$component_ref": "answers_branch"
+      }
+    },
+    {
+      "component_type": "ControlFlowEdge",
+      "name": "answers_branch_complete_to_file_page",
+      "from_node": {
+        "$component_ref": "answers_branch"
+      },
+      "to_node": {
+        "$component_ref": "file_page"
+      },
+      "from_branch": "complete"
+    },
+    {
+      "component_type": "ControlFlowEdge",
+      "name": "answers_branch_default_to_outcome_refuse_run",
+      "from_node": {
+        "$component_ref": "answers_branch"
+      },
+      "to_node": {
+        "$component_ref": "outcome_refuse_run"
+      },
+      "from_branch": "default"
     },
     {
       "component_type": "ControlFlowEdge",
@@ -901,6 +953,186 @@
         "$component_ref": "outcome_refused"
       },
       "destination_input": "reason"
+    },
+    {
+      "component_type": "DataFlowEdge",
+      "name": "read_node_to_answers_wrap_title",
+      "source_node": {
+        "$component_ref": "read_node"
+      },
+      "source_output": "title",
+      "destination_node": {
+        "$component_ref": "answers_wrap"
+      },
+      "destination_input": "title"
+    },
+    {
+      "component_type": "DataFlowEdge",
+      "name": "read_node_to_answers_wrap_body",
+      "source_node": {
+        "$component_ref": "read_node"
+      },
+      "source_output": "body",
+      "destination_node": {
+        "$component_ref": "answers_wrap"
+      },
+      "destination_input": "body"
+    },
+    {
+      "component_type": "DataFlowEdge",
+      "name": "read_node_to_answers_wrap_fieldValues",
+      "source_node": {
+        "$component_ref": "read_node"
+      },
+      "source_output": "fieldValues",
+      "destination_node": {
+        "$component_ref": "answers_wrap"
+      },
+      "destination_input": "fieldValues"
+    },
+    {
+      "component_type": "DataFlowEdge",
+      "name": "read_node_to_answers_wrap_error",
+      "source_node": {
+        "$component_ref": "read_node"
+      },
+      "source_output": "error",
+      "destination_node": {
+        "$component_ref": "answers_wrap"
+      },
+      "destination_input": "error"
+    },
+    {
+      "component_type": "DataFlowEdge",
+      "name": "read_node_to_answers_wrap_nodeStatus",
+      "source_node": {
+        "$component_ref": "read_node"
+      },
+      "source_output": "nodeStatus",
+      "destination_node": {
+        "$component_ref": "answers_wrap"
+      },
+      "destination_input": "nodeStatus"
+    },
+    {
+      "component_type": "DataFlowEdge",
+      "name": "read_node_to_answers_wrap_nodeLanguage",
+      "source_node": {
+        "$component_ref": "read_node"
+      },
+      "source_output": "nodeLanguage",
+      "destination_node": {
+        "$component_ref": "answers_wrap"
+      },
+      "destination_input": "nodeLanguage"
+    },
+    {
+      "component_type": "DataFlowEdge",
+      "name": "compose_change_to_answers_wrap_proposedFields",
+      "source_node": {
+        "$component_ref": "compose_change"
+      },
+      "source_output": "proposedFields",
+      "destination_node": {
+        "$component_ref": "answers_wrap"
+      },
+      "destination_input": "proposedFields"
+    },
+    {
+      "component_type": "DataFlowEdge",
+      "name": "compose_change_to_answers_wrap_pageForm",
+      "source_node": {
+        "$component_ref": "compose_change"
+      },
+      "source_output": "pageForm",
+      "destination_node": {
+        "$component_ref": "answers_wrap"
+      },
+      "destination_input": "pageForm"
+    },
+    {
+      "component_type": "DataFlowEdge",
+      "name": "answers_wrap_to_answers_check_text",
+      "source_node": {
+        "$component_ref": "answers_wrap"
+      },
+      "source_output": "output",
+      "destination_node": {
+        "$component_ref": "answers_check"
+      },
+      "destination_input": "text"
+    },
+    {
+      "component_type": "DataFlowEdge",
+      "name": "answers_check_to_answers_branch_verdict",
+      "source_node": {
+        "$component_ref": "answers_check"
+      },
+      "source_output": "verdict",
+      "destination_node": {
+        "$component_ref": "answers_branch"
+      },
+      "destination_input": "verdict"
+    },
+    {
+      "component_type": "DataFlowEdge",
+      "name": "answers_check_to_outcome_refuse_run_sentence",
+      "source_node": {
+        "$component_ref": "answers_check"
+      },
+      "source_output": "reason",
+      "destination_node": {
+        "$component_ref": "outcome_refuse_run"
+      },
+      "destination_input": "sentence"
+    },
+    {
+      "component_type": "DataFlowEdge",
+      "name": "start_to_outcome_refused_nodeId",
+      "source_node": {
+        "$component_ref": "start"
+      },
+      "source_output": "nodeId",
+      "destination_node": {
+        "$component_ref": "outcome_refused"
+      },
+      "destination_input": "nodeId"
+    },
+    {
+      "component_type": "DataFlowEdge",
+      "name": "answers_check_to_outcome_refused_reason",
+      "source_node": {
+        "$component_ref": "answers_check"
+      },
+      "source_output": "reason",
+      "destination_node": {
+        "$component_ref": "outcome_refused"
+      },
+      "destination_input": "reason"
+    },
+    {
+      "component_type": "DataFlowEdge",
+      "name": "start_to_end_nodeId",
+      "source_node": {
+        "$component_ref": "start"
+      },
+      "source_output": "nodeId",
+      "destination_node": {
+        "$component_ref": "end"
+      },
+      "destination_input": "nodeId"
+    },
+    {
+      "component_type": "DataFlowEdge",
+      "name": "answers_check_to_end_reason",
+      "source_node": {
+        "$component_ref": "answers_check"
+      },
+      "source_output": "reason",
+      "destination_node": {
+        "$component_ref": "end"
+      },
+      "destination_input": "reason"
     }
   ],
   "$referenced_components": {
@@ -954,6 +1186,235 @@
           "default": ""
         }
       ]
+    },
+    "answers_wrap": {
+      "component_type": "PluginTemplateNode",
+      "id": "answers_wrap",
+      "name": "Hand the answers to their check",
+      "metadata": {
+        "cinatra": {
+          "riskClass": "read_only",
+          "requiresApproval": false,
+          "description": "Hands what the read step and the compose step answered to answers_check as one JSON object. An answer that was left out is null. Every backtick is written as \\u0060, so the text holds no code fence."
+        }
+      },
+      "inputs": [
+        {
+          "title": "title",
+          "type": "string"
+        },
+        {
+          "title": "body",
+          "type": "string"
+        },
+        {
+          "title": "fieldValues",
+          "type": "array",
+          "json_schema": {
+            "items": {
+              "type": "object",
+              "properties": {
+                "field": {
+                  "type": "string"
+                },
+                "value": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        {
+          "title": "error",
+          "type": "object",
+          "json_schema": {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        {
+          "title": "nodeStatus",
+          "type": "string"
+        },
+        {
+          "title": "nodeLanguage",
+          "type": "string"
+        },
+        {
+          "title": "proposedFields",
+          "type": "array",
+          "json_schema": {
+            "items": {
+              "type": "object",
+              "properties": {
+                "field": {
+                  "type": "string"
+                },
+                "value": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        {
+          "title": "pageForm",
+          "type": "object",
+          "json_schema": {
+            "type": "object",
+            "properties": {
+              "cinatraCmsPage": {
+                "type": "integer"
+              },
+              "system": {
+                "type": "string"
+              },
+              "page": {
+                "type": "object",
+                "properties": {
+                  "title": {
+                    "type": "string"
+                  },
+                  "address": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "cmsAddress": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                }
+              },
+              "excerpts": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "region": {
+                      "type": "string"
+                    },
+                    "position": {
+                      "type": "integer"
+                    },
+                    "kind": {
+                      "type": "string",
+                      "enum": [
+                        "heading",
+                        "paragraph",
+                        "list-item"
+                      ]
+                    },
+                    "level": {
+                      "type": [
+                        "integer",
+                        "null"
+                      ]
+                    },
+                    "published": {
+                      "type": "string"
+                    },
+                    "proposed": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      ],
+      "outputs": [
+        {
+          "title": "output",
+          "type": "string"
+        }
+      ],
+      "branches": [
+        "next"
+      ],
+      "input_mapping": {},
+      "output_mapping": {},
+      "template": "{# pyagentspec-input-hint (do not remove): {{ title }} {{ body }} {{ fieldValues }} {{ error }} {{ nodeStatus }} {{ nodeLanguage }} {{ proposedFields }} {{ pageForm }} #}{\"title\": {{ title | tojson | replace('`', '\\\\u0060') }}, \"body\": {{ body | tojson | replace('`', '\\\\u0060') }}, \"fieldValues\": {{ fieldValues | tojson | replace('`', '\\\\u0060') }}, \"error\": {{ error | tojson | replace('`', '\\\\u0060') }}, \"nodeStatus\": {{ nodeStatus | tojson | replace('`', '\\\\u0060') }}, \"nodeLanguage\": {{ nodeLanguage | tojson | replace('`', '\\\\u0060') }}, \"proposedFields\": {{ proposedFields | tojson | replace('`', '\\\\u0060') }}, \"pageForm\": {{ pageForm | tojson | replace('`', '\\\\u0060') }}}",
+      "component_plugin_name": "NodesPlugin",
+      "component_plugin_version": "26.1.0"
+    },
+    "answers_check": {
+      "component_type": "PluginExtractNode",
+      "id": "answers_check",
+      "name": "Check that no answer is missing",
+      "metadata": {
+        "cinatra": {
+          "riskClass": "read_only",
+          "requiresApproval": false,
+          "description": "Runs before the page snapshot, its review and the write. complete only when every answer the change needs is there, with the field and the new value of each change; the page's language counts only for a change of a public page. Else the sentence names each missing one. It does not judge what an answer says: an empty list of changes, a read error and an unknown status go on as before."
+        }
+      },
+      "inputs": [
+        {
+          "title": "text",
+          "type": "string"
+        }
+      ],
+      "outputs": [
+        {
+          "title": "verdict",
+          "type": "string",
+          "default": ""
+        },
+        {
+          "title": "reason",
+          "type": "string",
+          "default": "The answers this change needs could not be checked. Nothing was saved."
+        }
+      ],
+      "branches": [
+        "next"
+      ],
+      "input_mapping": {},
+      "output_mapping": {},
+      "output_values": {
+        "verdict": "def named: type == \"object\" and (.field | type) == \"string\" and .field != \"\";  [(if .proposedFields | type != \"array\" or any(.[]; (named | not) or .value == null) then \"the list of the changes\" else empty end),  (if .pageForm | type != \"object\" or (.excerpts | type) != \"array\" then \"the comparison of the old and the new text\" else empty end),  (if .title | type != \"string\" then \"the page's title\" else empty end),  (if .body | type != \"string\" then \"the page's text\" else empty end),  (if .fieldValues | type != \"array\" or any(.[]; named | not) then \"the page's other fields\" else empty end),  (if .nodeStatus | type != \"string\" or . == \"\" then \"whether the page is public\" else empty end),  (if .nodeStatus == \"published\" and .proposedFields != [] and (.nodeLanguage | type) != \"string\" then \"the page's language\" else empty end),  (if .error | type != \"object\" or (.code | type) != \"string\" then \"whether the page could be read\" else empty end)] as $missing | if $missing == [] then \"complete\" else \"missing\" end",
+        "reason": "def named: type == \"object\" and (.field | type) == \"string\" and .field != \"\";  [(if .proposedFields | type != \"array\" or any(.[]; (named | not) or .value == null) then \"the list of the changes\" else empty end),  (if .pageForm | type != \"object\" or (.excerpts | type) != \"array\" then \"the comparison of the old and the new text\" else empty end),  (if .title | type != \"string\" then \"the page's title\" else empty end),  (if .body | type != \"string\" then \"the page's text\" else empty end),  (if .fieldValues | type != \"array\" or any(.[]; named | not) then \"the page's other fields\" else empty end),  (if .nodeStatus | type != \"string\" or . == \"\" then \"whether the page is public\" else empty end),  (if .nodeStatus == \"published\" and .proposedFields != [] and (.nodeLanguage | type) != \"string\" then \"the page's language\" else empty end),  (if .error | type != \"object\" or (.code | type) != \"string\" then \"whether the page could be read\" else empty end)] as $missing | if $missing == [] then \"\" else \"Nothing was saved, because the agent did not get everything it needs for this change. Missing: \" + ($missing | join(\", \")) + \".\" end"
+      },
+      "component_plugin_name": "NodesPlugin",
+      "component_plugin_version": "26.1.0"
+    },
+    "answers_branch": {
+      "component_type": "BranchingNode",
+      "id": "answers_branch",
+      "name": "Go on only when no answer is missing",
+      "metadata": {
+        "cinatra": {
+          "riskClass": "read_only",
+          "requiresApproval": false,
+          "description": "complete goes on to the page snapshot. Everything else ends the run with the sentence that names what is missing."
+        }
+      },
+      "inputs": [
+        {
+          "title": "verdict",
+          "type": "string"
+        }
+      ],
+      "outputs": [],
+      "branches": [
+        "default",
+        "complete"
+      ],
+      "mapping": {
+        "complete": "complete"
+      }
     },
     "read_node": {
       "component_type": "ApiNode",
@@ -1864,7 +2325,7 @@
           "riskClass": "read_only",
           "requiresApproval": false,
           "packageName": "@cinatra-ai/drupal-agent",
-          "description": "Calls the application's run_refuse with the outcome check's sentence. The application answers it as a refusal, so this step fails and the run ends as failed with that sentence, as it did when the former tool module refused. It reads and writes nothing."
+          "description": "Calls the application's run_refuse with the sentence of the check that stopped it (answers_check before the write, outcome_check after it). The application answers it as a refusal, so this step fails and the run ends as failed with that sentence, as it did when the former tool module refused. It reads and writes nothing."
         }
       }
     },
@@ -1886,7 +2347,7 @@
       "metadata": {
         "cinatra": {
           "purpose": "plain-language-ending-of-a-write-outcome-that-does-not-hold",
-          "description": "Reached only if outcome_refuse_run does not fail the run: the JSON answer with an empty changes list and the check's sentence as its non-empty reason, so nothing reads it as a successful edit."
+          "description": "Reached only if outcome_refuse_run does not fail the run: the JSON answer with an empty changes list and the sentence of the check that stopped it as its non-empty reason, so nothing reads it as a successful edit."
         }
       }
     },
@@ -1953,7 +2414,8 @@
                 }
               }
             }
-          }
+          },
+          "default": []
         },
         {
           "title": "reason",
