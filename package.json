@@ -1,6 +1,6 @@
 {
   "name": "@cinatra-ai/drupal-agent",
-  "version": "0.1.10",
+  "version": "0.1.11",
   "license": "Apache-2.0",
   "description": "Edits Drupal content nodes from natural language instructions via the Drupal MCP server.",
   "type": "module",
@@ -47,6 +47,10 @@
       },
       {
         "primitive": "drupal_node_create_draft_revision",
+        "requirement": "required"
+      },
+      {
+        "primitive": "drupal_node_read_for_edit",
         "requirement": "required"
       },
       {

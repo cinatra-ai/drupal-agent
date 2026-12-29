@@ -34,9 +34,20 @@ const ROAD = [
   "start",
   "read_node",
   "compose_change",
+  "request_kind",
+  "request_branch",
+  "read_binding",
+  "publication_check_wrap",
+  "publication_check",
+  "publication_branch",
   "file_page",
   "gather_page_review",
   "page_review_gate",
+  "reviewed_branch",
+  "publish_page",
+  "publish_result",
+  "publish_result_branch",
+  "publication_refusal",
   "load_node",
   "outcome_check_wrap",
   "outcome_check",
@@ -51,7 +62,8 @@ const ROAD = [
 const EXAMPLE_BEGIN = "--- example form begin ---";
 const EXAMPLE_END = "--- example form end ---";
 
-const WRITE_TOOLS = ["drupal_node_update", "drupal_node_create_draft_revision", "drupal_node_publish"];
+const EDIT_TOOLS = ["drupal_node_update", "drupal_node_create_draft_revision"];
+const WRITE_TOOLS = [...EDIT_TOOLS, "drupal_node_publish"];
 
 function part(id) {
   const node = parts[id];
@@ -227,7 +239,7 @@ const DRUPAL_FIXTURE_FORM = {
 
 // ---------------------------------------------------------------------------
 
-test("S1 the fourteen steps stand on one road to the outcome check, the write step after the review", () => {
+test("S1 an edit and a publication go through one review, each to its own write step", () => {
   assert.deepEqual(
     (oas.nodes ?? []).map((n) => n.$component_ref),
     ROAD,
@@ -238,18 +250,43 @@ test("S1 the fourteen steps stand on one road to the outcome check, the write st
     e.from_node.$component_ref,
     e.to_node.$component_ref,
   ]);
-  // One road up to the check of the write step's outcome; there the branch ends
-  // the run either through the answer (ok) or through the refusal message.
-  const upToBranch = ROAD.slice(0, ROAD.indexOf("outcome_branch") + 1);
+  // A publication first reads and checks the stored page. Both requests then
+  // share the snapshot and its review, and each goes on to its own write step.
+  // Every refusal ends through the one step that fails the run.
   const expected = [
-    ...upToBranch.slice(1).map((to, i) => [upToBranch[i], to]),
+    ["start", "read_node"],
+    ["read_node", "compose_change"],
+    ["compose_change", "request_kind"],
+    ["request_kind", "request_branch"],
+    ["request_branch", "publication_refusal"],
+    ["request_branch", "file_page"],
+    ["request_branch", "read_binding"],
+    ["read_binding", "publication_check_wrap"],
+    ["publication_check_wrap", "publication_check"],
+    ["publication_check", "publication_branch"],
+    ["publication_branch", "publication_refusal"],
+    ["publication_branch", "file_page"],
+    ["file_page", "gather_page_review"],
+    ["gather_page_review", "page_review_gate"],
+    ["page_review_gate", "reviewed_branch"],
+    ["reviewed_branch", "publication_refusal"],
+    ["reviewed_branch", "load_node"],
+    ["reviewed_branch", "publish_page"],
+    ["publish_page", "publish_result"],
+    ["publish_result", "publish_result_branch"],
+    ["publish_result_branch", "publication_refusal"],
+    ["publish_result_branch", "emit_output"],
+    ["publication_refusal", "outcome_refuse_run"],
+    ["load_node", "outcome_check_wrap"],
+    ["outcome_check_wrap", "outcome_check"],
+    ["outcome_check", "outcome_branch"],
     ["outcome_branch", "emit_output"],
     ["outcome_branch", "outcome_refuse_run"],
     ["outcome_refuse_run", "outcome_refused"],
     ["outcome_refused", "end"],
     ["emit_output", "end"],
   ];
-  assert.deepEqual(edges, expected, "fourteen control edges, in exactly this order");
+  assert.deepEqual(edges, expected, "the control edges, in exactly this order");
   assert.equal(oas.start_node.$component_ref, "start");
   assert.ok(
     ROAD.indexOf("load_node") > ROAD.indexOf("page_review_gate") &&
@@ -308,7 +345,7 @@ test("S3 the compose step answers the proposed fields and the page form, with on
     assertEdge("compose_change", output, "read_node", output);
   }
 
-  assert.deepEqual(titles(node.outputs), ["pageTitle", "proposedFields", "pageForm"]);
+  assert.deepEqual(titles(node.outputs), ["pageTitle", "proposedFields", "task", "pageForm"]);
   assert.equal(declared(node.outputs, "pageTitle").type, "string");
   assertStringItems(declared(node.outputs, "proposedFields"));
   const pageForm = declared(node.outputs, "pageForm");
@@ -363,7 +400,11 @@ test("S4 the filing step files the page form as the display's type, and the pack
   assert.equal(input.content, "{# pyagentspec-input-hint (do not remove): {{ pageForm }} #}{{ pageForm | tojson }}");
   assert.equal(node.data.agent_run_id, "{{ cinatra_run_id }}");
   assertEdge("file_page", "pageTitle", "read_node", "title");
-  assert.equal(edgesInto("file_page", "pageTitle").length, 1, "the filed title has one source, the read step");
+  assert.deepEqual(
+    edgesInto("file_page", "pageTitle").map((e) => e.source_node.$component_ref),
+    ["read_node", "publication_check"],
+    "the filed title comes from the read step, for a publication from the stored page",
+  );
   assertEdge("file_page", "pageForm", "compose_change", "pageForm");
   assertEdge("file_page", "cinatra_run_id", "start", "cinatra_run_id");
   assert.deepEqual(titles(node.outputs), ["artifactId", "representationRevisionId"]);
@@ -399,19 +440,26 @@ test("S5 the projection step names the filed revision to the review step, the fl
   assert.ok(titles(gate.inputs).includes("reviewTargets"), "the review step declares the input its marker names");
   assertEdge("page_review_gate", "reviewTargets", "gather_page_review", "reviewTargets");
   assertEdge("page_review_gate", "pageTitle", "read_node", "title");
-  assert.equal(edgesInto("page_review_gate", "pageTitle").length, 1, "the title the review shows has one source, the read step");
+  assert.deepEqual(
+    edgesInto("page_review_gate", "pageTitle").map((e) => e.source_node.$component_ref),
+    ["read_node", "publication_check"],
+    "the title the review shows comes from the read step, for a publication from the stored page",
+  );
 
   const node = part("gather_page_review");
   assert.equal(node.component_type, "ApiNode");
   assert.ok(node.url.includes(PASSTHROUGH_PATH), "the projection step is a passthrough step");
   assert.equal(node.data.tool, "artifacts_get", "the application's own artifact read, no module of the pack");
-  assert.deepEqual(Object.keys(node.data.input).sort(), ["artifactId", "reviewTargets"]);
+  assert.deepEqual(Object.keys(node.data.input).sort(), ["artifactId", "reviewTargets", "reviewedPage"]);
   assert.equal(node.data.input.artifactId, "{{ pageArtifactId }}", "the read names the filed snapshot");
   assert.equal(node.data.result_input_passthrough, true, "the application gives the input back as the step's result");
   assert.equal(node.data.agent_run_id, "{{ cinatra_run_id }}");
-  assert.deepEqual(titles(node.outputs), ["reviewTargets"]);
+  assert.deepEqual(titles(node.outputs), ["reviewTargets", "reviewedPage"]);
   assert.equal(node.metadata.cinatra.riskClass, "read_only");
 
+  // The publish card's row takes the same one snapshot, as a list.
+  assert.deepEqual(node.data.input.reviewedPage, JSON.parse(node.data.input.reviewTargets));
+  assertEdge("publish_page", "reviewedPage", "gather_page_review", "reviewedPage");
   const template = node.data.input.reviewTargets;
   assert.equal(typeof template, "string", "one JSON array string");
   const rendered = template.replace(/\{\{\s*([A-Za-z0-9_]+)\s*\}\}/g, (_m, name) => `RENDERED-${name}`);
@@ -439,8 +487,8 @@ test("S6 the write step follows the review", () => {
   const into = (oas.control_flow_connections ?? []).filter((e) => e.to_node.$component_ref === "load_node");
   assert.deepEqual(
     into.map((e) => e.from_node.$component_ref),
-    ["page_review_gate"],
-    "the only control edge into the write step comes from the review step",
+    ["reviewed_branch"],
+    "the only control edge into the write step comes from the branch after the review",
   );
   assertEdge("load_node", "artifactId", "file_page", "artifactId");
   assertEdge("load_node", "representationRevisionId", "file_page", "representationRevisionId");
@@ -448,7 +496,7 @@ test("S6 the write step follows the review", () => {
   for (const output of ["title", "body", "fieldValues"]) {
     assertEdge("load_node", output, "read_node", output);
   }
-  for (const tool of WRITE_TOOLS) {
+  for (const tool of EDIT_TOOLS) {
     assert.ok(node.data.system.includes(tool), `the write step names ${tool}`);
   }
   assert.deepEqual(titles(node.outputs), ["nodeId", "changes", "reason", "outcome"]);
