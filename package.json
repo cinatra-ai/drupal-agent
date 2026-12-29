@@ -50,6 +50,10 @@
         "requirement": "required"
       },
       {
+        "primitive": "drupal_node_read_for_edit",
+        "requirement": "required"
+      },
+      {
         "primitive": "drupal_node_publish",
         "requirement": "required"
       }

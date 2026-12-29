@@ -10,7 +10,7 @@ There is no producer-side code in this repo for repair, and none is needed: unde
 
 **This declaration has no effect by itself.** It only starts doing anything once cinatra's pin for this package advances to a version carrying it — until then `repairCapable` is a harmless, unused label on the manifest. The `changes_requested` route resolves it from `agent_templates.lifecycle_config`, which is compiled from this block at install time.
 
-**Repair rounds never widen what this agent writes.** A repair round is subject to the same rules as any other edit: one atomic protected same-node draft edit for a published node, only the fields the findings name, and never `drupal_node_publish` unless a human explicitly asked. It also carries a no-content-write guard — when nothing named in the findings is actionable, or every requested value already matches the node, the agent makes NO Drupal content write at all (not even a draft revision) and returns the NO-CHANGE RESULT shape (empty `changes`, no `proposalId`). That guard is scoped to CONTENT writes: an explicit user request to publish is still honoured exactly as before (a reviewer finding is never a publish request).
+**Repair rounds never widen what this agent writes.** A repair round is subject to the same rules as any other edit: one atomic protected same-node draft edit for a published node, only the fields the findings name, and never a publication. It also carries a no-content-write guard — when nothing named in the findings is actionable, or every requested value already matches the node, the agent makes NO Drupal content write at all (not even a draft revision) and returns the NO-CHANGE RESULT shape (empty `changes`, no `proposalId`). That guard is scoped to CONTENT writes: a user's explicit request to publish takes the road below (a reviewer finding is never a publish request).
 
 ## Agent role
 
@@ -81,11 +81,21 @@ user request. No direct REST or invented MCP revision-selector arguments.
 | `drupal_node_get` | Read current node content (uses search proxy — see connector AGENTS.md) |
 | `drupal_node_create_draft_revision` | Request a protected SAME-node atomic edit in the exact read language, using existing module tools and independently stored draft readback |
 | `drupal_node_update` | Apply unpublished-node field changes after actual-status validation |
-| `drupal_node_publish` | Publish only if user explicitly requests it |
+| `drupal_node_read_for_edit` | Read the stored fields and the state that a publication is bound to |
+| `drupal_node_publish` | Publish the reviewed page, only if the user explicitly requests it and the page is unchanged |
 
-`load_node` names these four tools in `metadata.cinatra.tools`. The application offers the step's model only the listed tools, and it uses a person's release on the publish card only for a tool that is listed. A tool that the step calls and the list does not name is refused, so a change to the step's tools changes the list too.
+`load_node` names `drupal_node_get`, `drupal_node_update` and `drupal_node_create_draft_revision` in `metadata.cinatra.tools`. The application offers the step's model only the listed tools, and it uses a person's release on the publish card only for a tool that is listed. A tool that the step calls and the list does not name is refused, so a change to the step's tools changes the list too.
 
-One release covers one held call. While the connector states only for `drupal_node_publish` that it acts outward, a run can save an unpublished node and then publish it. Once the two edit tools state it as well, the edit uses the release, and a publish after it in the same run is refused.
+## Publication
+
+A request to publish takes a road of its own, with no model step after `compose_change` sets `publish`:
+
+1. `read_binding` reads the stored fields and the state of the page.
+2. `publication_check` builds the page snapshot from the stored fields. It refuses a page that the review cannot show, a page that is public already, and a request that also asks for a change. A field stored without a plain value (a picture with its alternative text, a reference to other content such as a paragraph, a layout section) is published but not shown; a link field is refused. A field that the site does not return, for example one that the connected account may not read, is not shown either. The flow does not name these fields to the person.
+3. The person reviews the snapshot in the same review step as an edit, and then decides on the publish card, which shows the same snapshot. The snapshot also carries the state from step 1 under `cinatraCall`: the application passes an argument on only when the card shows it or a shown item contains it.
+4. `publish_page` calls `drupal_node_publish` with the state from step 1. The site refuses a page that changed since.
+
+A publication changes no text, so its `changes` list is always empty. A refusal by the check, or in the answer of the publishing call, ends the run as failed, with its sentence as the `reason`. A step that fails before that, for example because the site has no Cinatra module, ends the run with the application's own sentence.
 
 These are registered by `@cinatra-ai/drupal-connector` via `src/lib/mcp-server.ts`. The agent accesses them through Cinatra's MCP server (not directly).
 
