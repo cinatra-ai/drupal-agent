@@ -69,7 +69,7 @@ function run({ stored, instructions = "Publish this page.", binding = BINDING, t
   const answers = {
     start: { instanceId: "site-1", nodeId: "7", nodeBundle: "", nodeStatus: "", instructions, cinatra_run_id: "run-1" },
     read_node: { title: "As the model read it", body: "", fieldValues: [], address: "https://www.example.org/node/7", error: { code: "", message: "" }, nodeStatus: "draft", nodeBundle: "page", nodeLanguage: "en", bodyRead: "yes", ...read },
-    compose_change: { pageTitle: "As the model read it", proposedFields, task, pageForm: { from: "the compose step", excerpts: [] } },
+    compose_change: { pageTitle: "As the model read it", proposedFields, task, pageForm: { cinatraCmsPage: 1, system: "drupal", page: { title: "From the compose step" }, excerpts: [] } },
     read_binding: { binding, stored_fields: stored },
     file_page: { artifactId: "a-1", representationRevisionId: "r-1" },
     gather_page_review: { reviewTargets: JSON.stringify(REVIEWED), reviewedPage: REVIEWED },
@@ -286,7 +286,7 @@ test("a request to edit takes the road it took, and reaches no publication", () 
     "start", "read_node", "compose_change", "request_kind", "request_branch", "answers_wrap", "answers_check", "answers_branch",
     "file_page", "gather_page_review", "page_review_gate", "reviewed_branch", "load_node", "outcome_check_wrap", "outcome_check", "outcome_branch", "emit_output", "end",
   ]);
-  assert.deepEqual(JSON.parse(result.calls.file_page.input.content), { from: "the compose step", excerpts: [] });
+  assert.deepEqual(JSON.parse(result.calls.file_page.input.content), { cinatraCmsPage: 1, system: "drupal", page: { title: "From the compose step" }, excerpts: [] });
   assert.equal(result.inputs.compose_change.instructions, instructions, "the compose step gets the person's words");
   assert.deepEqual(result.end.changes, [{ field: "title", before: "Old", after: "New" }]);
 });

@@ -154,6 +154,28 @@ test("A3 an answer without its own content is missing too", () => {
   assertStopped(run({ read: { nodeStatus: "" } }), missing("whether the page is public"));
 });
 
+test("A3c a comparison without a part that the review draws is missing; what may be empty goes on", () => {
+  const { pageForm } = COMPOSED;
+  const [block] = pageForm.excerpts;
+  const without = (whole, name) => Object.fromEntries(Object.entries(whole).filter(([key]) => key !== name));
+  const withBlocks = (...excerpts) => ({ ...pageForm, excerpts });
+  for (const form of [
+    ...["cinatraCmsPage", "system", "page"].map((name) => without(pageForm, name)),
+    { ...pageForm, page: without(pageForm.page, "title") },
+    ...["region", "position", "kind", "published", "proposed"].flatMap((name) => [withBlocks(block, without(block, name)), withBlocks({ ...block, [name]: null })]),
+    withBlocks(null),
+  ]) {
+    assertStopped(run({ composed: { pageForm: form } }), missing("the comparison of the old and the new text"));
+  }
+  for (const form of [
+    withBlocks({ ...block, published: "" }, { ...block, region: "body", proposed: "" }),
+    withBlocks(without(block, "level")),
+    { ...pageForm, page: { title: "" } },
+  ]) {
+    assert.ok(run({ composed: { pageForm: form } }).steps.includes("load_node"), JSON.stringify(form));
+  }
+});
+
 test("A3b a change without its field or its new value, or a field of the page without its name, is missing", () => {
   for (const entry of [{ field: "body" }, { field: "body", value: null }, { value: "y" }, { field: "", value: "y" }, {}, null]) {
     assertStopped(run({ composed: { proposedFields: [...COMPOSED.proposedFields, entry] } }), missing("the list of the changes"));
@@ -213,6 +235,44 @@ test("A5a the language is asked for only when a proposed field of a public page 
       assert.equal(before.get(`def ${name}`), after.get(`def ${name}`), name);
     }
   }
+});
+
+test("A5f the language is not named when no change is known to differ; what the comparison lacks is named alone", () => {
+  const changes = "the list of the changes";
+  const fields = "the page's other fields";
+  const text = "the page's present text, which this change would overwrite";
+  const title = { field: "title", value: "A new title" };
+  for (const [read, proposedFields, ...named] of [
+    [{}, null, changes],
+    [{}, "title", changes],
+    [{}, [{ field: "title", value: null }], changes],
+    [{}, [{ value: "A new title" }], changes],
+    [{ title: null }, [title], "the page's title"],
+    [{ fieldValues: null }, [{ field: "field_note", value: "x" }], fields],
+    [{ fieldValues: [{ value: "x" }] }, [{ field: "field_note", value: "x" }], fields],
+    [{ bodyRead: "no" }, [{ field: "body", value: "x" }], text],
+    [{ body: null }, [{ field: "body", value: "x" }], text],
+    // One change that is known to differ is enough, whatever else is missing.
+    [{}, [{ field: "body", value: null }, title], changes, "the page's language"],
+    [{ fieldValues: null }, [title], fields, "the page's language"],
+  ]) {
+    assertStopped(run({ read: { nodeStatus: "published", nodeLanguage: null, ...read }, composed: { proposedFields } }), missing(...named));
+  }
+});
+
+test("A5g a change of a page field stops when the read gave no present value for that field, and only then", () => {
+  const change = { proposedFields: [{ field: "field_note", value: "x" }] };
+  for (const entry of [{ field: "field_note" }, { field: "field_note", value: null }]) {
+    const fieldValues = [{ field: "field_other", value: "y" }, entry];
+    for (const read of [{ nodeStatus: "draft" }, { nodeStatus: "published" }, { nodeStatus: "published", nodeLanguage: null }]) {
+      assertStopped(run({ read: { ...read, fieldValues }, composed: change }), missing("the page's other fields"));
+    }
+    assert.ok(run({ read: { fieldValues } }).steps.includes("load_node"), "a change of the title goes on");
+    const other = { proposedFields: [{ field: "field_other", value: "z" }] };
+    assert.ok(run({ read: { fieldValues }, composed: other }).steps.includes("load_node"), "a change of another field goes on");
+    assertStopped(run({ read: { nodeStatus: "published", nodeLanguage: null, fieldValues }, composed: other }), missing("the page's language"));
+  }
+  assert.ok(run({ read: { fieldValues: [{ field: "field_note", value: "" }] }, composed: change }).steps.includes("load_node"), "an empty value was read");
 });
 
 test("A5b a write that is refused ends with its own sentence", () => {
