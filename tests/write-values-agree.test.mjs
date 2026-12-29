@@ -46,6 +46,7 @@ const language = refuses("The page's language was not read, so no edit can be sa
 const malformed = refuses("The proposed change names a field twice or a field that cannot be changed, so nothing was saved.");
 const empty = refuses("A field cannot be emptied by this agent, so nothing was saved.");
 const large = refuses("The change is too long to be released, so nothing was saved.");
+const spaced = refuses("This change touches a field in more than one line, or changes its line breaks or white space, which the review cannot show. Nothing was saved.");
 const edit = accepts([title]), none = accepts([]);
 const budget = 65536 - Buffer.byteLength(JSON.stringify({
   instanceId: base.instanceId, nodeId: base.nodeId,
@@ -83,7 +84,7 @@ const cases = [
     ];
   }),
   ...[title, body].map(item => ["fieldValues", item.field, { fieldValues: [item] }, read]),
-  ["title", "empty first line", { proposedFields: [multiline] }, accepts([multiline])],
+  ["title", "empty first line", { proposedFields: [multiline] }, spaced],
   ...[["body"], ["title"], ["title", "body"]].flatMap(missingFields =>
     [title, body].map(item => [
       "missingFields", `${missingFields.join(" and ")} with a ${item.field} change`,
@@ -108,8 +109,8 @@ const cases = [
       proposedFields: [{ field, value }],
     }, none,
   ])),
-  ["title", "white space only change", { title: "A B", proposedFields: [{ ...title, value: "A  B" }] }, accepts([{ ...title, value: "A  B" }])],
-  ["title", "keep surrounding spaces", { proposedFields: [{ ...title, value: " Old " }] }, accepts([{ ...title, value: " Old " }])],
+  ["title", "white space only change", { title: "A B", proposedFields: [{ ...title, value: "A  B" }] }, spaced],
+  ["title", "surrounding spaces", { proposedFields: [{ ...title, value: " Old " }] }, spaced],
   ...[
     ["nodeId", read, read, read, read, "04", edit],
     ["instanceId", read, read, read, read, "other", edit],
@@ -513,10 +514,10 @@ test("a public change between texts of plain words is shown word for word", () =
     ["an item", PLAIN, PLAIN.replace("</li>", "</li>\n<li>New item</li>"), [["list-item", "", "New item"]]],
     ["a new list", "<p>A</p>", "<p>A</p><ul><li>B</li></ul>", [["list-item", "", "B"]]],
     ["a list that goes", "<p>A</p><ul><li>B</li></ul>", "<p>A</p>", [["list-item", "B", ""]]],
-    ["words that leave a list", "<ul><li>A</li><li>B</li></ul>", "<ul><li>A</li></ul><p>B</p>", [["paragraph", "B", "B"]]],
-    ["a paragraph that becomes a heading", "<p>A</p><p>B</p>", "<h2>A</h2><p>B</p>", [["heading", "A", "A"]]],
+    ["words that leave a list, with other words", "<ul><li>A</li><li>B</li></ul>", "<ul><li>A</li></ul><p>C</p>", [["paragraph", "B", "C"]]],
+    ["a paragraph that becomes a heading with other words", "<p>A</p><p>B</p>", "<h2>C</h2><p>B</p>", [["heading", "A", "C"]]],
     ["changes in two places", "<p>A</p><p>B</p><p>C</p>", "<p>D</p><p>B</p><p>E</p>", [["paragraph", "A", "D"], ["paragraph", "C", "E"]]],
-    ["words over several lines", "<p>\nOne\ntwo\n</p>", "<p>\nOne\nthree\n</p>", [["paragraph", "\nOne\ntwo\n", "\nOne\nthree\n"]]],
+    ["words on a line of their own", "<p>\nOne two\n</p>", "<p>\nOne three\n</p>", [["paragraph", "\nOne two\n", "\nOne three\n"]]],
     ["other scripts and an emoji", "<p>Grüße 你好</p>", "<p>Grüße 你好 \u{1F600}</p>", [["paragraph", "Grüße 你好", "Grüße 你好 \u{1F600}"]]],
     ["a text without any tag", "One", "One, two", [["paragraph", "One", "One, two"]]],
   ]) {
@@ -529,6 +530,75 @@ test("a public change between texts of plain words is shown word for word", () =
   const all = [["heading", "", "Old"], ["heading", "", "Old heading"], ["paragraph", "", "Old words"], ["list-item", "", "Old item"], ["paragraph", "", "Old"]];
   assert.deepEqual(rows(bodyChange(PLAIN, null, PUBLISH)), all);
   assert.equal(bodyChange("", "<p>A</p>").writeStep, "public");
+});
+
+test("a change in a place where the words stay the same is refused", () => {
+  const same = "This page would change in a place where its words stay the same, which the review cannot show. Nothing was saved.";
+  for (const [label, before, after] of [
+    ["a paragraph that becomes a heading", "<p>A</p><p>B</p>", "<h2>A</h2><p>B</p>"],
+    ["a heading of another level, beside other words", "<h2>A</h2><p>B</p>", "<h3>A</h3><p>C</p>"],
+    ["words that leave a list", "<ul><li>A</li><li>B</li></ul>", "<ul><li>A</li></ul><p>B</p>"],
+    ["white space, beside other words", "<p>A B</p><p>C</p>", "<p>A  B</p><p>D</p>"],
+  ]) {
+    for (const patch of [{}, DRAFT]) refused(bodyChange(before, after, patch), same, label);
+    // A draft that goes public is shown as the whole page that it becomes.
+    assert.equal(bodyChange(before, after, PUBLISH).writeStep, "public", label);
+  }
+  // Words that move to the next paragraph are shown.
+  assert.deepEqual(rows(bodyChange("<p>A B</p><p>C</p>", "<p>A</p><p>B C</p>")), [["paragraph", "A B", "A"], ["paragraph", "C", "B C"]]);
+});
+
+test("tags in a body are shown as its form only when its text format makes them that", () => {
+  const unread = "This page has tags in its text that the review cannot show in the text format of the page. Nothing was saved.";
+  const inFormat = (format, before, after, patch = {}) => {
+    const good = withBinding({ ...base, title: "T", body: before, fieldValues: [], proposedFields: after === null ? [] : [{ field: "body", value: after }], ...patch });
+    return extract(renderWrap({ ...good, storedFields: { ...good.storedFields, body: [{ value: before, ...(format === undefined ? {} : { format }) }] } }));
+  };
+  const tags = ["<p>Old</p>", "<p>New</p>"], broken = ["<p>Old\nwords</p>", "<p>New\nwords</p>"];
+  for (const format of ["plain_text", "my_format", "", null, undefined, "restricted_html", "content_format", "basic_html", "full_html"]) {
+    const label = String(format), html = /^(basic|full)_html$|^content_format$/.test(label);
+    for (const [[before, after], shown] of [[tags, html], [broken, format === "full_html"], [["<p>\nOld\n</p>\n<p>A</p>", "<p>\nNew\n</p>\n<p>A</p>"], html]]) {
+      for (const patch of [{}, DRAFT, PUBLISH]) {
+        const result = inFormat(format, before, after, patch);
+        if (shown) assert.equal(result.verdict, "write", label); else refused(result, unread, label);
+      }
+      const release = inFormat(format, before, null, PUBLISH);
+      if (shown) assert.equal(release.writeStep, "publish", label); else refused(release, unread, label);
+    }
+    // The list of tags of the other formats has no h1, so Drupal takes it out.
+    for (const patch of [{}, DRAFT, PUBLISH]) {
+      for (const [before, after] of [["<h1>Old</h1>", "<h1>New</h1>"], ["<p>A</p>", "<h1>New</h1><p>A</p>"], ["<h1>Old</h1><p>A</p>", "<p>A</p>"]]) {
+        const result = inFormat(format, before, after, patch);
+        if (format === "full_html") assert.equal(result.verdict, "write", label); else refused(result, unread, label);
+      }
+    }
+    if (format !== "full_html") refused(inFormat(format, "<h1>Old</h1>", null, PUBLISH), unread, label);
+    // Nor b and i. A line break at the edge of these tags can become a tag.
+    for (const kept of ["<p>A <b>b</b></p>", "<p>A <i>b</i></p>", "<h2>A\n</h2>", "<h2>\nA</h2>", "<ul><li>\n\nA</li></ul>", "<ul><li>A\n</li></ul>", "<p><strong>\nA</strong></p>", "<p><em>A\n</em></p>"]) {
+      const result = inFormat(format, `${kept}<p>Old</p>`, `${kept}<p>New</p>`);
+      if (format === "full_html") assert.equal(result.verdict, "write", `${label} ${kept}`); else refused(result, unread, `${label} ${kept}`);
+    }
+    // The first text of an empty body counts too, and a text without tags is accepted in every format.
+    if (!html) refused(inFormat(format, "", "<p>New</p>"), unread, label);
+    assert.equal(inFormat(format, "Old", "New").verdict, "write", label);
+    assert.equal(inFormat(format, "Old", null, PUBLISH).writeStep, "publish", label);
+    // A change of only the title does not check the body.
+    assert.equal(inFormat(format, "<p>Old</p>", null, { proposedFields: [title] }).verdict, "write", label);
+  }
+});
+
+test("the line breaks and the white space of a field stay as they are when its words change", () => {
+  const change = (before, after, patch = {}) => extract(renderWrap(withBinding({ ...base, title: "T", fieldValues: [{ ...note, value: before }], proposedFields: [{ ...note, value: after }], ...patch })));
+  for (const [before, after] of [["One\nTwo\n", "One\nThree\n"], ["A  B", "A  C"], ["One\nTwo", "Other words\nTwo"], ["A B C", "D"]]) {
+    for (const patch of [{}, DRAFT, PUBLISH]) assert.equal(change(before, after, patch).verdict, "write", JSON.stringify([before, after]));
+  }
+  for (const [before, after] of [["One two", "One\ntwo"], ["One\ntwo", "One two"], ["Note", "First\nSecond"], ["A\nB", "A\n\nC"], ["A\tB", "A C"], ["A", " B"], ["A", "B\n"],
+    // The break moves between the words.
+    ["a b\nc", "a\nb d"],
+    // Two lines change.
+    ["One\nTwo", "Three\nFour"]]) {
+    for (const patch of [{}, DRAFT, PUBLISH]) refused(change(before, after, patch), spaced.refusal, JSON.stringify([before, after]));
+  }
 });
 
 const only = (what) => `This page holds ${what} in its text, so the agent can only change the words of its plain parts. Nothing was saved.`;
@@ -732,7 +802,7 @@ test("each of the nine changes that the reviews of the earlier version found is 
 
 test("the title and every other field are reviewed exactly as they are stored, without anything taken out", () => {
   const shown = (result) => JSON.parse(result.pages[0].content).excerpts.map(e => [e.region, e.published, e.proposed]);
-  const plain = "Contact <support>  or call\n&amp; ask", html = "<p>One <a href='/a'>two</a></p>";
+  const plain = "Contact <support> or call &amp; ask", html = "<p>One <a href='/a'>two</a></p>";
   for (const [field, value] of [["title", plain], ["title", html], ["field_note", plain], ["field_note", html], ["field_note", "<support>"]]) {
     const change = { ...base, proposedFields: [{ field, value }] };
     for (const patch of [{}, DRAFT]) {

@@ -462,10 +462,10 @@ test("S8 the end node preserves the content outputs with an empty reason and bin
 
 test("S6 the filed words come from the exact fields sent to Drupal", () => {
   const proposed = [
-    { field: "field_a", value: "  More\t details " },
-    { field: "field_z", value: "<p>  Hello\n world </p>" },
+    { field: "field_a", value: "More details" },
+    { field: "field_z", value: "<p>Hello world</p>" },
     { field: "body", value: "<h2> New  heading </h2><ul><li> First </li><li>Second\tline</li></ul>" },
-    { field: "title", value: "  Odd\n\t spacing  " },
+    { field: "title", value: "Other title" },
   ];
   const fieldValues = [{ field: "field_z", value: "Z" }, { field: "field_a", value: "A" }];
   const { raw, proposal_check } = form(proposed, { fieldValues });
@@ -491,30 +491,28 @@ test("a page without a title and an address is filed by its number", () => {
   ]);
 });
 
-test("two regions share the limit of 200 excerpts and keep the last words", () => {
-  const body = Array.from({ length: 205 }, (_, i) => "<p>Word" + i + "</p>").join("");
-  const { raw } = form([{ field: "body", value: body }, { field: "title", value: "New" }]);
-  assert.equal(raw.excerpts.length, 200);
-  assert.equal(raw.excerpts[0].region, "title");
-  assert.deepEqual(raw.excerpts.slice(1).map(e => e.position), Array.from({ length: 199 }, (_, i) => i));
-  assert.equal(raw.excerpts.at(-1).proposed, "Word198 Word199 Word200 Word201 Word202 Word203 Word204");
-});
-
-test("the limit of 200 excerpts never puts words under another field", () => {
-  const long = Array.from({ length: 205 }, (_, i) => "<p>Word" + i + "</p>").join("");
-  for (const count of [199, 200, 205]) {
-    const { raw } = form([
-      { field: "body", value: long.split("</p>").slice(0, count).join("</p>") + "</p>" },
-      { field: "field_note", value: "First note\nSecond note" },
-      { field: "field_other", value: "Other words" },
-    ], { fieldValues: [{ field: "field_note", value: "Note" }, { field: "field_other", value: "Other" }] });
-    assert.equal(raw.excerpts.length, 200);
-    const words = (region) => raw.excerpts.filter((e) => e.region === region).map((e) => e.proposed).join(" ");
-    assert.equal(words("body"), Array.from({ length: count }, (_, i) => "Word" + i).join(" "));
-    assert.equal(words("field_note"), "First note\nSecond note");
-    assert.equal(words("field_other"), "Other words");
-    assert.deepEqual([...new Set(raw.excerpts.map((e) => e.region))], ["body", "field_note", "field_other"]);
+test("a page with more than 200 parts to show is refused, and nothing is joined", () => {
+  const many = "This page has more than 200 changed parts, and the review cannot show more. Nothing was saved.";
+  const words = (count, word) => Array.from({ length: count }, (_, i) => "<p>" + word + i + "</p>").join("");
+  const title = { field: "title", value: "New" };
+  // 200 parts are shown, each as its own part.
+  const { raw } = form([{ field: "body", value: words(199, "New") }, title], { body: words(199, "Old") });
+  assert.deepEqual(raw.excerpts.map(e => [e.published, e.proposed]),
+    [[raw.excerpts[0].published, "New"], ...Array.from({ length: 199 }, (_, i) => ["Old" + i, "New" + i])]);
+  for (const [before, after, proposed] of [
+    [words(200, "Old"), words(200, "New"), [title]],
+    [words(201, "Old"), words(201, "New"), []],
+    ["<p>Old</p>", words(205, "New"), []],
+    // Words that only move from one paragraph to the next.
+    [words(199, "Old") + "<p>A B</p><p>C</p>", words(199, "New") + "<p>A</p><p>B C</p>", []],
+  ]) {
+    for (const nodeStatus of ["published", "draft"]) {
+      const more = nodeStatus === "draft" && proposed.length === 0 ? [title] : proposed;
+      assertNotPublished(publishing({ body: before, nodeStatus }, [{ field: "body", value: after }, ...more]), many);
+    }
   }
+  assertNotPublished(publishing({ body: words(200, "Word") }), many);
+  assert.equal(publishing({ body: words(199, "Word") }).writeStep, "publish");
 });
 
 test("a draft that goes public without a text change is filed with its whole text", () => {
