@@ -48,10 +48,12 @@ const KEYS = ["outcome", "reason", "changes", "proposedFields", "title", "body",
 const TEXT_KEYS = ["outcome", "reason", "title", "body", "nodeStatus"];
 const FALLBACK = "The write step's outcome could not be checked, so nothing is known to be saved.";
 
-// The check in front of the page snapshot ends a run before the write (tests/answers-before-the-write.test.mjs).
-const writeEdges = oas.data_flow_connections.filter((e) => e.source_node.$component_ref !== "answers_check");
+// The steps that answer only for a publication (tests/publish-what-was-shown.test.mjs) and the check that ends an edit
+// before the write (tests/answers-before-the-write.test.mjs).
+const ELSEWHERE = ["publication_check", "publication_refusal", "answers_check"];
+const editEdges = oas.data_flow_connections.filter((e) => !ELSEWHERE.includes(e.source_node.$component_ref));
 const edgesInto = (node) =>
-  writeEdges
+  editEdges
     .filter((e) => e.destination_node.$component_ref === node)
     .map((e) => `${e.source_node.$component_ref}.${e.source_output}->${e.destination_input}`)
     .sort();
@@ -170,7 +172,7 @@ function runAfterWrite(answer, { proposedFields = PROPOSAL, read = READ } = {}) 
   const outputsOf = { ...sources, [CHECK]: checked };
   const inputsOf = (node) =>
     Object.fromEntries(
-      writeEdges
+      editEdges
         .filter((e) => e.destination_node.$component_ref === node)
         .map((e) => [e.destination_input, outputsOf[e.source_node.$component_ref][e.source_output]]),
     );
@@ -312,10 +314,10 @@ test("O3 the check follows the write step as flow steps, reads its outcome, the 
   assert.deepEqual(controlFrom(BRANCH), [`default:${REFUSE_RUN}`, `ok:${EMIT}`]);
   assert.deepEqual(controlFrom(REFUSE_RUN), [REFUSED]);
   assert.deepEqual(controlFrom(REFUSED), ["end"]);
-  // Nothing but the ok branch reaches the answer of an outcome that holds.
+  // Nothing but the ok branch and a page that was published reaches the answer of a success.
   assert.deepEqual(
     oas.control_flow_connections.filter((e) => e.to_node.$component_ref === EMIT).map((e) => `${e.from_node.$component_ref}:${e.from_branch}`),
-    [`${BRANCH}:ok`],
+    ["publish_result_branch:published", `${BRANCH}:ok`],
   );
   assert.deepEqual(controlFrom(EMIT), ["end"]);
 
@@ -353,7 +355,7 @@ test("O3 the check follows the write step as flow steps, reads its outcome, the 
   assert.deepEqual(edgesInto(BRANCH), ["outcome_check.verdict->verdict"]);
   assert.deepEqual(edgesInto(REFUSE_RUN), ["outcome_check.reason->sentence", "start.cinatra_run_id->cinatra_run_id"]);
   assert.deepEqual(edgesInto(REFUSED), ["load_node.nodeId->nodeId", "outcome_check.reason->reason", "start.nodeId->nodeId"]);
-  assert.deepEqual(edgesInto(EMIT), ["load_node.changes->changes", "load_node.nodeId->nodeId", "load_node.reason->reason"]);
+  assert.deepEqual(edgesInto(EMIT), ["load_node.changes->changes", "load_node.nodeId->nodeId", "load_node.reason->reason", "start.nodeId->nodeId"]);
   assert.deepEqual(edgesInto("end"), ["load_node.changes->changes", "load_node.nodeId->nodeId", "outcome_check.reason->reason", "start.nodeId->nodeId"]);
   assert.equal(
     parts[REFUSED].message,

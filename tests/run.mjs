@@ -24,4 +24,5 @@ import "./start-input-contract.test.mjs";
 import "./package-version.test.mjs";
 import "./read-failure-ends-run.test.mjs";
 import "./publishing-step.test.mjs";
+import "./publish-what-was-shown.test.mjs";
 import "./answers-before-the-write.test.mjs";

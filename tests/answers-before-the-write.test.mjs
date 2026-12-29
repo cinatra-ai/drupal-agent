@@ -31,6 +31,7 @@ const READ = {
   nodeLanguage: "en",
 };
 const COMPOSED = {
+  task: "edit",
   pageTitle: "Opening hours",
   proposedFields: [{ field: "title", value: "Opening hours and holidays" }],
   pageForm: {
@@ -87,6 +88,7 @@ function run({ read = {}, composed = {}, wrote = SAVED, handOver = (text) => tex
     file_page: { artifactId: "a-1", representationRevisionId: "r-1" },
     gather_page_review: { reviewTargets: "[]" },
     page_review_gate: {},
+    request_kind: { output: "edit" },
     load_node: wrote,
     outcome_refuse_run: { ok: true },
   };
@@ -110,7 +112,7 @@ function run({ read = {}, composed = {}, wrote = SAVED, handOver = (text) => tex
       return { steps, sentence, given, end: Object.fromEntries(node.outputs.map((o) => [o.title, o.title in inputs ? inputs[o.title] : o.default])) };
     }
     let branch;
-    if (node.component_type === "PluginTemplateNode") values[at] = { output: at === "answers_wrap" ? handOver(renderTemplate(node.template, inputs)) : renderTemplate(node.template, inputs) };
+    if (node.component_type === "PluginTemplateNode" && !(at in answers)) values[at] = { output: at === "answers_wrap" ? handOver(renderTemplate(node.template, inputs)) : renderTemplate(node.template, inputs) };
     else if (node.component_type === "PluginExtractNode") values[at] = extract(node, inputs.text);
     else if (node.component_type === "BranchingNode") branch = node.mapping[inputs.verdict] ?? "default";
     else values[at] = answers[at] ?? {};
@@ -253,12 +255,14 @@ test("A6 a check that cannot run ends the run before the snapshot", () => {
   assertStopped(run({ handOver: () => "not a JSON text" }), "The answers this change needs could not be checked. Nothing was saved.");
 });
 
-test("A7 every step that files, asks or writes is reached only through the check", () => {
-  const reached = new Set(["start"]);
-  for (const from of reached) {
-    for (const e of oas.control_flow_connections) {
-      if (e.from_node.$component_ref === from && e.to_node.$component_ref !== "answers_check") reached.add(e.to_node.$component_ref);
-    }
-  }
-  assert.deepEqual([...reached], ["start", "read_node", "compose_change", "answers_wrap"]);
+test("A7 an edit reaches the snapshot, the review and the write only through the check", () => {
+  const next = (from, branch) =>
+    oas.control_flow_connections.filter((e) => e.from_node.$component_ref === from && (branch === undefined || e.from_branch === branch)).map((e) => e.to_node.$component_ref);
+  assert.deepEqual(next("compose_change"), ["request_kind"]);
+  assert.deepEqual(next("request_kind"), ["request_branch"]);
+  assert.deepEqual(next("request_branch", "edit"), ["answers_wrap"]);
+  assert.deepEqual(next("answers_wrap"), ["answers_check"]);
+  assert.deepEqual(next("answers_check"), ["answers_branch"]);
+  assert.deepEqual(next("answers_branch", "complete"), ["file_page"]);
+  assert.deepEqual(next("answers_branch", "default"), ["outcome_refuse_run"]);
 });

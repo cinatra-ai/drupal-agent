@@ -6,11 +6,11 @@ Edit Drupal content from plain-language instructions and return a field diff for
 
 **Configuration.** Each call's `instanceId` selects a connected Drupal site. One agent installation serves multiple sites.
 
-**Usage.** Inputs: `instanceId`, `nodeId` (numeric ID), `nodeBundle` (content type), `nodeStatus` (`"published"` or `"draft"`), `instructions` (requested change). Actual status and bundle come from the node read; caller hints cannot authorize a live edit. Output: `nodeId`, plain `reason` (empty on ordinary success/no-change), and `changes`, containing `field`, `before`, `after`. Asking to retitle a published node saves the new title on a draft revision of that node; the diff reads the values stored on that draft.
+**Usage.** Inputs: `instanceId`, `nodeId` (numeric ID), `nodeBundle` (content type), `nodeStatus` (`"published"` or `"draft"`), `instructions` (requested change). Actual status and bundle come from the node read; caller hints cannot authorize a live edit. Output: `nodeId`, plain `reason` (empty on ordinary success/no-change), and `changes`, containing `field`, `before`, `after`. The diff of a published node reads the values stored on its draft.
 
 **Development.** Start the local stack with `docker compose --profile drupal up -d`. Default agent port: 3020. Override via `DRUPAL_CONTENT_EDITOR_A2A_URL` in `.env.local`.
 
-**API contract.** Inputs are strings; `changes` contains `{field, before, after}` objects. Publishing requires an explicit `drupal_node_publish` request. A published edit is one `drupal_node_create_draft_revision` call that saves the draft and reads it back; it is never followed with a generic live-default update.
+**API contract.** Inputs are strings; `changes` contains `{field, before, after}` objects. Publishing is a request of its own: the review shows the stored page, and `drupal_node_publish` publishes it only if it is unchanged. A published edit is one `drupal_node_create_draft_revision` call that saves the draft and reads it back; it is never followed with a generic live-default update.
 
 **Troubleshooting.** A refused edit ends the run as failed with the reason: Content Moderation, an authorized non-published/non-default transition and exact-revision MCP reads are required. A refusal after dispatch may leave a draft. A separate page requires explicit choice. Empty `changes` in a completed run mean no edit needed or publish-only; a reviewed change that saved nothing ends the run as failed, never as an empty diff.
 
