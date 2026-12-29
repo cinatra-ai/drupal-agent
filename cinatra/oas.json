@@ -67,11 +67,13 @@
             }
           }
         }
-      }
+      },
+      "default": []
     },
     {
       "title": "reason",
-      "type": "string"
+      "type": "string",
+      "default": ""
     }
   ],
   "start_node": {
@@ -88,6 +90,24 @@
       "$component_ref": "compose_change"
     },
     {
+      "$component_ref": "request_kind"
+    },
+    {
+      "$component_ref": "request_branch"
+    },
+    {
+      "$component_ref": "read_binding"
+    },
+    {
+      "$component_ref": "publication_check_wrap"
+    },
+    {
+      "$component_ref": "publication_check"
+    },
+    {
+      "$component_ref": "publication_branch"
+    },
+    {
       "$component_ref": "file_page"
     },
     {
@@ -95,6 +115,21 @@
     },
     {
       "$component_ref": "page_review_gate"
+    },
+    {
+      "$component_ref": "reviewed_branch"
+    },
+    {
+      "$component_ref": "publish_page"
+    },
+    {
+      "$component_ref": "publish_result"
+    },
+    {
+      "$component_ref": "publish_result_branch"
+    },
+    {
+      "$component_ref": "publication_refusal"
     },
     {
       "$component_ref": "load_node"
@@ -144,13 +179,108 @@
     },
     {
       "component_type": "ControlFlowEdge",
-      "name": "compose_change_to_file_page",
+      "name": "compose_change_to_request_kind",
       "from_node": {
         "$component_ref": "compose_change"
       },
       "to_node": {
-        "$component_ref": "file_page"
+        "$component_ref": "request_kind"
       }
+    },
+    {
+      "component_type": "ControlFlowEdge",
+      "name": "request_kind_to_request_branch",
+      "from_node": {
+        "$component_ref": "request_kind"
+      },
+      "to_node": {
+        "$component_ref": "request_branch"
+      }
+    },
+    {
+      "component_type": "ControlFlowEdge",
+      "name": "request_branch_default_to_publication_refusal",
+      "from_node": {
+        "$component_ref": "request_branch"
+      },
+      "to_node": {
+        "$component_ref": "publication_refusal"
+      },
+      "from_branch": "default"
+    },
+    {
+      "component_type": "ControlFlowEdge",
+      "name": "request_branch_edit_to_file_page",
+      "from_node": {
+        "$component_ref": "request_branch"
+      },
+      "to_node": {
+        "$component_ref": "file_page"
+      },
+      "from_branch": "edit"
+    },
+    {
+      "component_type": "ControlFlowEdge",
+      "name": "request_branch_publication_to_read_binding",
+      "from_node": {
+        "$component_ref": "request_branch"
+      },
+      "to_node": {
+        "$component_ref": "read_binding"
+      },
+      "from_branch": "publication"
+    },
+    {
+      "component_type": "ControlFlowEdge",
+      "name": "read_binding_to_publication_check_wrap",
+      "from_node": {
+        "$component_ref": "read_binding"
+      },
+      "to_node": {
+        "$component_ref": "publication_check_wrap"
+      }
+    },
+    {
+      "component_type": "ControlFlowEdge",
+      "name": "publication_check_wrap_to_publication_check",
+      "from_node": {
+        "$component_ref": "publication_check_wrap"
+      },
+      "to_node": {
+        "$component_ref": "publication_check"
+      }
+    },
+    {
+      "component_type": "ControlFlowEdge",
+      "name": "publication_check_to_publication_branch",
+      "from_node": {
+        "$component_ref": "publication_check"
+      },
+      "to_node": {
+        "$component_ref": "publication_branch"
+      }
+    },
+    {
+      "component_type": "ControlFlowEdge",
+      "name": "publication_branch_default_to_publication_refusal",
+      "from_node": {
+        "$component_ref": "publication_branch"
+      },
+      "to_node": {
+        "$component_ref": "publication_refusal"
+      },
+      "from_branch": "default"
+    },
+    {
+      "component_type": "ControlFlowEdge",
+      "name": "publication_branch_publish_to_file_page",
+      "from_node": {
+        "$component_ref": "publication_branch"
+      },
+      "to_node": {
+        "$component_ref": "file_page"
+      },
+      "from_branch": "publish"
     },
     {
       "component_type": "ControlFlowEdge",
@@ -174,12 +304,97 @@
     },
     {
       "component_type": "ControlFlowEdge",
-      "name": "page_review_gate_to_load_node",
+      "name": "page_review_gate_to_reviewed_branch",
       "from_node": {
         "$component_ref": "page_review_gate"
       },
       "to_node": {
+        "$component_ref": "reviewed_branch"
+      }
+    },
+    {
+      "component_type": "ControlFlowEdge",
+      "name": "reviewed_branch_default_to_publication_refusal",
+      "from_node": {
+        "$component_ref": "reviewed_branch"
+      },
+      "to_node": {
+        "$component_ref": "publication_refusal"
+      },
+      "from_branch": "default"
+    },
+    {
+      "component_type": "ControlFlowEdge",
+      "name": "reviewed_branch_edit_to_load_node",
+      "from_node": {
+        "$component_ref": "reviewed_branch"
+      },
+      "to_node": {
         "$component_ref": "load_node"
+      },
+      "from_branch": "edit"
+    },
+    {
+      "component_type": "ControlFlowEdge",
+      "name": "reviewed_branch_publication_to_publish_page",
+      "from_node": {
+        "$component_ref": "reviewed_branch"
+      },
+      "to_node": {
+        "$component_ref": "publish_page"
+      },
+      "from_branch": "publication"
+    },
+    {
+      "component_type": "ControlFlowEdge",
+      "name": "publish_page_to_publish_result",
+      "from_node": {
+        "$component_ref": "publish_page"
+      },
+      "to_node": {
+        "$component_ref": "publish_result"
+      }
+    },
+    {
+      "component_type": "ControlFlowEdge",
+      "name": "publish_result_to_publish_result_branch",
+      "from_node": {
+        "$component_ref": "publish_result"
+      },
+      "to_node": {
+        "$component_ref": "publish_result_branch"
+      }
+    },
+    {
+      "component_type": "ControlFlowEdge",
+      "name": "publish_result_branch_default_to_publication_refusal",
+      "from_node": {
+        "$component_ref": "publish_result_branch"
+      },
+      "to_node": {
+        "$component_ref": "publication_refusal"
+      },
+      "from_branch": "default"
+    },
+    {
+      "component_type": "ControlFlowEdge",
+      "name": "publish_result_branch_published_to_emit_output",
+      "from_node": {
+        "$component_ref": "publish_result_branch"
+      },
+      "to_node": {
+        "$component_ref": "emit_output"
+      },
+      "from_branch": "published"
+    },
+    {
+      "component_type": "ControlFlowEdge",
+      "name": "publication_refusal_to_outcome_refuse_run",
+      "from_node": {
+        "$component_ref": "publication_refusal"
+      },
+      "to_node": {
+        "$component_ref": "outcome_refuse_run"
       }
     },
     {
@@ -901,6 +1116,450 @@
         "$component_ref": "outcome_refused"
       },
       "destination_input": "reason"
+    },
+    {
+      "component_type": "DataFlowEdge",
+      "name": "compose_change_to_request_kind_task",
+      "source_node": {
+        "$component_ref": "compose_change"
+      },
+      "source_output": "task",
+      "destination_node": {
+        "$component_ref": "request_kind"
+      },
+      "destination_input": "task"
+    },
+    {
+      "component_type": "DataFlowEdge",
+      "name": "compose_change_to_request_kind_proposedFields",
+      "source_node": {
+        "$component_ref": "compose_change"
+      },
+      "source_output": "proposedFields",
+      "destination_node": {
+        "$component_ref": "request_kind"
+      },
+      "destination_input": "proposedFields"
+    },
+    {
+      "component_type": "DataFlowEdge",
+      "name": "request_kind_to_publication_refusal_request",
+      "source_node": {
+        "$component_ref": "request_kind"
+      },
+      "source_output": "output",
+      "destination_node": {
+        "$component_ref": "publication_refusal"
+      },
+      "destination_input": "request"
+    },
+    {
+      "component_type": "DataFlowEdge",
+      "name": "request_kind_to_request_branch_verdict",
+      "source_node": {
+        "$component_ref": "request_kind"
+      },
+      "source_output": "output",
+      "destination_node": {
+        "$component_ref": "request_branch"
+      },
+      "destination_input": "verdict"
+    },
+    {
+      "component_type": "DataFlowEdge",
+      "name": "request_kind_to_reviewed_branch_verdict",
+      "source_node": {
+        "$component_ref": "request_kind"
+      },
+      "source_output": "output",
+      "destination_node": {
+        "$component_ref": "reviewed_branch"
+      },
+      "destination_input": "verdict"
+    },
+    {
+      "component_type": "DataFlowEdge",
+      "name": "start_to_read_binding_instanceId",
+      "source_node": {
+        "$component_ref": "start"
+      },
+      "source_output": "instanceId",
+      "destination_node": {
+        "$component_ref": "read_binding"
+      },
+      "destination_input": "instanceId"
+    },
+    {
+      "component_type": "DataFlowEdge",
+      "name": "start_to_read_binding_nodeId",
+      "source_node": {
+        "$component_ref": "start"
+      },
+      "source_output": "nodeId",
+      "destination_node": {
+        "$component_ref": "read_binding"
+      },
+      "destination_input": "nodeId"
+    },
+    {
+      "component_type": "DataFlowEdge",
+      "name": "start_to_read_binding_agent_run_id",
+      "source_node": {
+        "$component_ref": "start"
+      },
+      "source_output": "cinatra_run_id",
+      "destination_node": {
+        "$component_ref": "read_binding"
+      },
+      "destination_input": "agent_run_id"
+    },
+    {
+      "component_type": "DataFlowEdge",
+      "name": "start_to_publication_check_wrap_nodeId",
+      "source_node": {
+        "$component_ref": "start"
+      },
+      "source_output": "nodeId",
+      "destination_node": {
+        "$component_ref": "publication_check_wrap"
+      },
+      "destination_input": "nodeId"
+    },
+    {
+      "component_type": "DataFlowEdge",
+      "name": "start_to_publication_check_wrap_instanceId",
+      "source_node": {
+        "$component_ref": "start"
+      },
+      "source_output": "instanceId",
+      "destination_node": {
+        "$component_ref": "publication_check_wrap"
+      },
+      "destination_input": "instanceId"
+    },
+    {
+      "component_type": "DataFlowEdge",
+      "name": "read_node_to_publication_check_wrap_address",
+      "source_node": {
+        "$component_ref": "read_node"
+      },
+      "source_output": "address",
+      "destination_node": {
+        "$component_ref": "publication_check_wrap"
+      },
+      "destination_input": "address"
+    },
+    {
+      "component_type": "DataFlowEdge",
+      "name": "read_binding_to_publication_check_wrap_binding",
+      "source_node": {
+        "$component_ref": "read_binding"
+      },
+      "source_output": "binding",
+      "destination_node": {
+        "$component_ref": "publication_check_wrap"
+      },
+      "destination_input": "binding"
+    },
+    {
+      "component_type": "DataFlowEdge",
+      "name": "read_binding_to_publication_check_wrap_storedFields",
+      "source_node": {
+        "$component_ref": "read_binding"
+      },
+      "source_output": "stored_fields",
+      "destination_node": {
+        "$component_ref": "publication_check_wrap"
+      },
+      "destination_input": "storedFields"
+    },
+    {
+      "component_type": "DataFlowEdge",
+      "name": "publication_check_wrap_to_publication_check_text",
+      "source_node": {
+        "$component_ref": "publication_check_wrap"
+      },
+      "source_output": "output",
+      "destination_node": {
+        "$component_ref": "publication_check"
+      },
+      "destination_input": "text"
+    },
+    {
+      "component_type": "DataFlowEdge",
+      "name": "publication_check_to_publication_branch_verdict",
+      "source_node": {
+        "$component_ref": "publication_check"
+      },
+      "source_output": "verdict",
+      "destination_node": {
+        "$component_ref": "publication_branch"
+      },
+      "destination_input": "verdict"
+    },
+    {
+      "component_type": "DataFlowEdge",
+      "name": "publication_check_to_file_page_pageTitle",
+      "source_node": {
+        "$component_ref": "publication_check"
+      },
+      "source_output": "pageTitle",
+      "destination_node": {
+        "$component_ref": "file_page"
+      },
+      "destination_input": "pageTitle"
+    },
+    {
+      "component_type": "DataFlowEdge",
+      "name": "publication_check_to_file_page_pageForm",
+      "source_node": {
+        "$component_ref": "publication_check"
+      },
+      "source_output": "pageForm",
+      "destination_node": {
+        "$component_ref": "file_page"
+      },
+      "destination_input": "pageForm"
+    },
+    {
+      "component_type": "DataFlowEdge",
+      "name": "publication_check_to_page_review_gate_pageTitle",
+      "source_node": {
+        "$component_ref": "publication_check"
+      },
+      "source_output": "pageTitle",
+      "destination_node": {
+        "$component_ref": "page_review_gate"
+      },
+      "destination_input": "pageTitle"
+    },
+    {
+      "component_type": "DataFlowEdge",
+      "name": "start_to_publish_page_instanceId",
+      "source_node": {
+        "$component_ref": "start"
+      },
+      "source_output": "instanceId",
+      "destination_node": {
+        "$component_ref": "publish_page"
+      },
+      "destination_input": "instanceId"
+    },
+    {
+      "component_type": "DataFlowEdge",
+      "name": "start_to_publish_page_nodeId",
+      "source_node": {
+        "$component_ref": "start"
+      },
+      "source_output": "nodeId",
+      "destination_node": {
+        "$component_ref": "publish_page"
+      },
+      "destination_input": "nodeId"
+    },
+    {
+      "component_type": "DataFlowEdge",
+      "name": "publication_check_to_publish_page_expectedBindingJson",
+      "source_node": {
+        "$component_ref": "publication_check"
+      },
+      "source_output": "expectedBindingJson",
+      "destination_node": {
+        "$component_ref": "publish_page"
+      },
+      "destination_input": "expectedBindingJson"
+    },
+    {
+      "component_type": "DataFlowEdge",
+      "name": "start_to_publish_page_agent_run_id",
+      "source_node": {
+        "$component_ref": "start"
+      },
+      "source_output": "cinatra_run_id",
+      "destination_node": {
+        "$component_ref": "publish_page"
+      },
+      "destination_input": "agent_run_id"
+    },
+    {
+      "component_type": "DataFlowEdge",
+      "name": "gather_page_review_to_publish_page_reviewedPage",
+      "source_node": {
+        "$component_ref": "gather_page_review"
+      },
+      "source_output": "reviewedPage",
+      "destination_node": {
+        "$component_ref": "publish_page"
+      },
+      "destination_input": "reviewedPage"
+    },
+    {
+      "component_type": "DataFlowEdge",
+      "name": "publish_page_to_publish_result_ok",
+      "source_node": {
+        "$component_ref": "publish_page"
+      },
+      "source_output": "ok",
+      "destination_node": {
+        "$component_ref": "publish_result"
+      },
+      "destination_input": "ok"
+    },
+    {
+      "component_type": "DataFlowEdge",
+      "name": "publish_result_to_publish_result_branch_verdict",
+      "source_node": {
+        "$component_ref": "publish_result"
+      },
+      "source_output": "output",
+      "destination_node": {
+        "$component_ref": "publish_result_branch"
+      },
+      "destination_input": "verdict"
+    },
+    {
+      "component_type": "DataFlowEdge",
+      "name": "publication_check_to_publication_refusal_refusal",
+      "source_node": {
+        "$component_ref": "publication_check"
+      },
+      "source_output": "refusal",
+      "destination_node": {
+        "$component_ref": "publication_refusal"
+      },
+      "destination_input": "refusal"
+    },
+    {
+      "component_type": "DataFlowEdge",
+      "name": "publish_page_to_publication_refusal_message",
+      "source_node": {
+        "$component_ref": "publish_page"
+      },
+      "source_output": "message",
+      "destination_node": {
+        "$component_ref": "publication_refusal"
+      },
+      "destination_input": "message"
+    },
+    {
+      "component_type": "DataFlowEdge",
+      "name": "publication_refusal_to_outcome_refuse_run_sentence",
+      "source_node": {
+        "$component_ref": "publication_refusal"
+      },
+      "source_output": "output",
+      "destination_node": {
+        "$component_ref": "outcome_refuse_run"
+      },
+      "destination_input": "sentence"
+    },
+    {
+      "component_type": "DataFlowEdge",
+      "name": "start_to_outcome_refused_nodeId",
+      "source_node": {
+        "$component_ref": "start"
+      },
+      "source_output": "nodeId",
+      "destination_node": {
+        "$component_ref": "outcome_refused"
+      },
+      "destination_input": "nodeId"
+    },
+    {
+      "component_type": "DataFlowEdge",
+      "name": "publication_refusal_to_outcome_refused_reason",
+      "source_node": {
+        "$component_ref": "publication_refusal"
+      },
+      "source_output": "output",
+      "destination_node": {
+        "$component_ref": "outcome_refused"
+      },
+      "destination_input": "reason"
+    },
+    {
+      "component_type": "DataFlowEdge",
+      "name": "start_to_emit_output_nodeId",
+      "source_node": {
+        "$component_ref": "start"
+      },
+      "source_output": "nodeId",
+      "destination_node": {
+        "$component_ref": "emit_output"
+      },
+      "destination_input": "nodeId"
+    },
+    {
+      "component_type": "DataFlowEdge",
+      "name": "publication_check_to_emit_output_changes",
+      "source_node": {
+        "$component_ref": "publication_check"
+      },
+      "source_output": "changes",
+      "destination_node": {
+        "$component_ref": "emit_output"
+      },
+      "destination_input": "changes"
+    },
+    {
+      "component_type": "DataFlowEdge",
+      "name": "publication_check_to_emit_output_reason",
+      "source_node": {
+        "$component_ref": "publication_check"
+      },
+      "source_output": "refusal",
+      "destination_node": {
+        "$component_ref": "emit_output"
+      },
+      "destination_input": "reason"
+    },
+    {
+      "component_type": "DataFlowEdge",
+      "name": "start_to_end_nodeId",
+      "source_node": {
+        "$component_ref": "start"
+      },
+      "source_output": "nodeId",
+      "destination_node": {
+        "$component_ref": "end"
+      },
+      "destination_input": "nodeId"
+    },
+    {
+      "component_type": "DataFlowEdge",
+      "name": "publication_check_to_end_changes",
+      "source_node": {
+        "$component_ref": "publication_check"
+      },
+      "source_output": "changes",
+      "destination_node": {
+        "$component_ref": "end"
+      },
+      "destination_input": "changes"
+    },
+    {
+      "component_type": "DataFlowEdge",
+      "name": "publication_check_to_end_reason",
+      "source_node": {
+        "$component_ref": "publication_check"
+      },
+      "source_output": "refusal",
+      "destination_node": {
+        "$component_ref": "end"
+      },
+      "destination_input": "reason"
+    },
+    {
+      "component_type": "DataFlowEdge",
+      "name": "publication_refusal_to_end_reason",
+      "source_node": {
+        "$component_ref": "publication_refusal"
+      },
+      "source_output": "output",
+      "destination_node": {
+        "$component_ref": "end"
+      },
+      "destination_input": "reason"
     }
   ],
   "$referenced_components": {
@@ -954,6 +1613,585 @@
           "default": ""
         }
       ]
+    },
+    "request_kind": {
+      "component_type": "PluginTemplateNode",
+      "id": "request_kind",
+      "name": "See what the request asks for",
+      "metadata": {
+        "cinatra": {
+          "riskClass": "read_only",
+          "requiresApproval": false,
+          "description": "publication or edit only when the compose step says exactly that; everything else, a missing answer included, is unclear and writes nothing."
+        }
+      },
+      "inputs": [
+        {
+          "title": "task",
+          "type": "string",
+          "default": ""
+        },
+        {
+          "title": "proposedFields",
+          "type": "array",
+          "json_schema": {
+            "items": {
+              "type": "object",
+              "properties": {
+                "field": {
+                  "type": "string"
+                },
+                "value": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      ],
+      "outputs": [
+        {
+          "title": "output",
+          "type": "string"
+        }
+      ],
+      "branches": [
+        "next"
+      ],
+      "input_mapping": {},
+      "output_mapping": {},
+      "template": "{# pyagentspec-input-hint (do not remove): {{ task }} {{ proposedFields }} #}{% if task == \"publish\" and proposedFields == [] %}publication{% elif task == \"edit\" %}edit{% else %}unclear{% endif %}",
+      "component_plugin_name": "NodesPlugin",
+      "component_plugin_version": "26.1.0"
+    },
+    "request_branch": {
+      "component_type": "BranchingNode",
+      "id": "request_branch",
+      "name": "Take the road of the request",
+      "metadata": {
+        "cinatra": {
+          "riskClass": "read_only",
+          "requiresApproval": false,
+          "description": "publication goes on to the reading of the page's stored state, edit to the page snapshot of the edit. Everything else ends with the question what is meant."
+        }
+      },
+      "inputs": [
+        {
+          "title": "verdict",
+          "type": "string"
+        }
+      ],
+      "outputs": [],
+      "branches": [
+        "default",
+        "publication",
+        "edit"
+      ],
+      "mapping": {
+        "publication": "publication",
+        "edit": "edit"
+      }
+    },
+    "read_binding": {
+      "component_type": "ApiNode",
+      "id": "read_binding",
+      "name": "Read the page as it is stored",
+      "url": "{{CINATRA_BASE_URL}}/api/agents/passthrough",
+      "http_method": "POST",
+      "data": {
+        "tool": "drupal_node_read_for_edit",
+        "input": {
+          "instanceId": "{{ instanceId }}",
+          "nid": "{{ nodeId }}"
+        },
+        "agent_run_id": "{{ agent_run_id }}"
+      },
+      "inputs": [
+        {
+          "title": "instanceId",
+          "type": "string"
+        },
+        {
+          "title": "nodeId",
+          "type": "string"
+        },
+        {
+          "title": "agent_run_id",
+          "type": "string"
+        }
+      ],
+      "outputs": [
+        {
+          "title": "binding",
+          "type": "object",
+          "default": {}
+        },
+        {
+          "title": "stored_fields",
+          "type": "object",
+          "default": {}
+        }
+      ],
+      "metadata": {
+        "cinatra": {
+          "riskClass": "read_only",
+          "requiresApproval": false,
+          "packageName": "@cinatra-ai/drupal-agent",
+          "description": "Reads the stored fields and the state that the publication is bound to. The site publishes the page only if it is unchanged since this read."
+        }
+      }
+    },
+    "publication_check_wrap": {
+      "component_type": "PluginTemplateNode",
+      "id": "publication_check_wrap",
+      "name": "Prepare the stored page",
+      "metadata": {
+        "cinatra": {
+          "riskClass": "read_only",
+          "requiresApproval": false,
+          "description": "Hands the node, the site, the address, the stored fields and the state of the page to the check as one JSON object. Every backtick is written as \\u0060, so the text holds no code fence."
+        }
+      },
+      "inputs": [
+        {
+          "title": "nodeId",
+          "type": "string",
+          "default": ""
+        },
+        {
+          "title": "instanceId",
+          "type": "string",
+          "default": ""
+        },
+        {
+          "title": "address",
+          "type": "string",
+          "default": ""
+        },
+        {
+          "title": "binding",
+          "type": "object",
+          "default": {}
+        },
+        {
+          "title": "storedFields",
+          "type": "object",
+          "default": {}
+        }
+      ],
+      "outputs": [
+        {
+          "title": "output",
+          "type": "string"
+        }
+      ],
+      "branches": [
+        "next"
+      ],
+      "input_mapping": {},
+      "output_mapping": {},
+      "template": "{# pyagentspec-input-hint (do not remove): {{ nodeId }} {{ instanceId }} {{ address }} {{ binding }} {{ storedFields }} #}{\"nodeId\": {{ nodeId | tojson | replace('`', '\\\\u0060') }}, \"instanceId\": {{ instanceId | tojson | replace('`', '\\\\u0060') }}, \"address\": {{ address | tojson | replace('`', '\\\\u0060') }}, \"binding\": {{ binding | tojson | replace('`', '\\\\u0060') }}, \"storedFields\": {{ storedFields | tojson | replace('`', '\\\\u0060') }}}",
+      "component_plugin_name": "NodesPlugin",
+      "component_plugin_version": "26.1.0"
+    },
+    "publication_check": {
+      "component_type": "PluginExtractNode",
+      "id": "publication_check",
+      "name": "Check that the review can show the page",
+      "metadata": {
+        "cinatra": {
+          "riskClass": "read_only",
+          "requiresApproval": false,
+          "description": "Builds the page snapshot from the stored fields and refuses a page that the review cannot show. A publication changes no text, so changes is always the empty list."
+        }
+      },
+      "inputs": [
+        {
+          "title": "text",
+          "type": "string"
+        }
+      ],
+      "outputs": [
+        {
+          "title": "verdict",
+          "type": "string",
+          "default": ""
+        },
+        {
+          "title": "refusal",
+          "type": "string",
+          "default": "The page could not be checked, so nothing was published."
+        },
+        {
+          "title": "expectedBindingJson",
+          "type": "string",
+          "default": ""
+        },
+        {
+          "title": "pageTitle",
+          "type": "string",
+          "default": ""
+        },
+        {
+          "title": "pageForm",
+          "type": "object",
+          "json_schema": {
+            "type": "object",
+            "properties": {
+              "cinatraCmsPage": {
+                "type": "integer"
+              },
+              "system": {
+                "type": "string"
+              },
+              "page": {
+                "type": "object",
+                "properties": {
+                  "title": {
+                    "type": "string"
+                  },
+                  "address": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "cmsAddress": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                }
+              },
+              "excerpts": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "region": {
+                      "type": "string"
+                    },
+                    "position": {
+                      "type": "integer"
+                    },
+                    "kind": {
+                      "type": "string",
+                      "enum": [
+                        "heading",
+                        "paragraph",
+                        "list-item"
+                      ]
+                    },
+                    "level": {
+                      "type": [
+                        "integer",
+                        "null"
+                      ]
+                    },
+                    "published": {
+                      "type": "string"
+                    },
+                    "proposed": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {}
+        },
+        {
+          "title": "changes",
+          "type": "array",
+          "json_schema": {
+            "items": {
+              "type": "object",
+              "properties": {
+                "field": {
+                  "type": "string"
+                },
+                "before": {
+                  "type": "string"
+                },
+                "after": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "default": []
+        }
+      ],
+      "branches": [
+        "next"
+      ],
+      "input_mapping": {},
+      "output_mapping": {},
+      "output_values": {
+        "verdict": "def unseen: test(\"(?![ \\\\t\\\\r\\\\n])[\\\\p{C}\\\\p{Z}\\\\p{Default_Ignorable_Code_Point}\\\\x{2800}]\");\ndef seen: test(\"[^\\\\p{C}\\\\p{Z}\\\\p{Default_Ignorable_Code_Point}\\\\x{2800}\\\\s]\");\ndef named: (capture(\"\\\\A</?(?<tag>[a-zA-Z0-9-]*)\").tag | ascii_downcase) as $tag\n  | {a:\"a link\",img:\"a picture\",picture:\"a picture\",figure:\"a picture\",\"drupal-media\":\"a picture\",table:\"a table\",\n     br:\"a line break\",hr:\"a dividing line\",script:\"a script\",style:\"a style\",iframe:\"embedded media\",video:\"embedded media\",\n     audio:\"embedded media\",p:\"a paragraph of an unusual form\",li:\"a list or a quote of an unusual form\"}[$tag]\n    // (if startswith(\"<!--\") then \"a comment\" elif $tag | test(\"\\\\Ah[1-6]\\\\z\") then \"a heading of an unusual form\"\n        elif $tag | IN(\"ul\",\"ol\",\"blockquote\") then \"a list or a quote of an unusual form\" elif $tag | IN(\"b\",\"strong\",\"i\",\"em\") then \"formatted words of an unusual form\" elif $tag | IN(\"u\",\"s\",\"del\",\"ins\",\"span\",\"code\",\"sub\",\"sup\",\"small\",\"mark\") then \"words with a format\"\n        else \"an element\" end);\ndef odd_words: if test(\"&(?:#[0-9]+|#[xX][0-9a-fA-F]+|[a-zA-Z][a-zA-Z0-9]*);\") then \"a character that is written as a code\" elif contains(\"&\") then \"an ampersand\" elif unseen then \"an invisible character\"\n  elif seen | not then \"an empty paragraph, heading, list or quote\" else null end;\ndef supported: test(\"\\\\A/?(?:p|li|ul|ol|blockquote|h[1-6]|strong|b|em|i)>\");\ndef tag: .[:index(\">\")];\ndef words: .[index(\">\") + 1:];\ndef without_inline: split(\"<\") | (.[0] // \"\") + ([.[1:][] | if test(\"\\\\A/?(?:strong|b|em|i)>\") then words else \"<\" + . end] | join(\"\"));\ndef in_order: reduce (split(\"<\")[1:][] | tag) as $tag ([]; if $tag | startswith(\"/\") | not then . + [\"/\" + $tag] elif .[-1] == $tag then .[:-1] else . + [\"\"] end) == [];\ndef pieces: [without_inline | split(\"<\") | {tag:\"p\",words:(.[0] // \"\")}, (.[1:][] | {tag:(tag | if test(\"\\\\A(?:li|h[1-6])\\\\z\") then . else \"p\" end),words:words})\n  | select(.words | test(\"[^ \\\\t\\\\r\\\\n]\"))];\ndef odd: [split(\"<\")[1:][] | select(supported | not) | \"<\" + . | named] as $other\n  | if $other != [] then first($other[] | select(endswith(\"unusual form\") | not)) // $other[0]\n    elif in_order | not then \"tags that do not close in order\"\n    elif pieces == [] or (without_inline | test(\"<([a-z0-9]+)>[ \\\\t\\\\r\\\\n]*</\\\\1>\")) then \"an empty paragraph, heading, list or quote\"\n    else first(pieces[].words | odd_words | select(.)) // null end;\ndef readable($format): (contains(\"<\") | not) or $format == \"full_html\" or (($format | IN(\"basic_html\",\"content_format\")) and (contains(\"<h1>\") | not));\ndef formatted($stored;$field): $field == \"body\" or ($stored[$field][0] | has(\"format\"));\ndef text: if type == \"string\" then . elif type == \"number\" or type == \"boolean\" then tostring else \"\" end;\ndef exact: if . == [] then \"\" elif length == 1 and (.[0] | has(\"value\") and (keys - [\"format\",\"summary\",\"value\"] == []) and (.summary | . == null or . == \"\")\n    and (.format | . == null or type == \"string\") and (.value | . == null or type == \"string\" or type == \"number\" or type == \"boolean\")) then .[0].value | text else null end;\ndef block($region;$position): {region:$region,position:$position,\n  kind:(if .tag == \"li\" then \"list-item\" elif .tag == \"p\" then \"paragraph\" else \"heading\" end),\n  level:(if .tag | startswith(\"h\") then .tag[1:] | tonumber else null end),published:\"\",proposed:.words};\ndef refuse($why): {verdict:\"refused\",refusal:$why};\ndef check: .binding as $binding | .storedFields as $stored | .nodeId as $id | .instanceId as $site\n| if ($binding | type) == \"object\" and $binding.published == true then refuse(\"This page is public already. The agent publishes only a page that is not public yet, so nothing was published.\")\nelif ($binding | type == \"object\" and .published == false and .instanceId == $site and (.nid | tostring) == $id)\n    and ($stored | type == \"object\" and has(\"title\") and all(.[]; type == \"array\" and all(.[]; type == \"object\"))) | not\n  then refuse(\"The page could not be read, so nothing was published.\")\nelif any($stored[][]; has(\"uri\")) then refuse(\"This page has a link in a field of its own, which the review cannot show. The agent did not publish it.\")\nelse ($stored | del(.promote,.sticky) | with_entries(select(.value | . == [] or any(.[]; . == {} or has(\"value\"))))) as $fields\n| if any($fields[]; exact == null) then refuse(\"This page has a field that the review cannot show exactly as it is stored, so nothing was published.\")\nelif $fields.title | exact | seen | not then refuse(\"The page could not be read, so nothing was published.\")\nelse ($fields | map_values(exact) | with_entries(select(.value != \"\"))) as $all\n| ([$all | to_entries[] | if formatted($stored;.key) then $stored[.key][0].format as $format | .value | odd // (if readable($format) then empty else \"tags in a text format that shows them in another way\" end)\n     else .value | select((seen | not) or unseen) | \"an invisible character\" end] | .[0]) as $what\n| if $what then refuse(\"This page holds \\($what) in its text, which the review cannot show. The agent did not publish it.\")\nelse [($all.title | {tag:\"h1\",words:.} | block(\"title\";0)),\n      (\"body\", ($all | del(.title,.body) | keys_unsorted[]) | . as $field | $all[$field] // empty\n        | (if formatted($stored;$field) then pieces else [{tag:\"p\",words:.}] end) | to_entries[] | .key as $n | .value | block($field;$n))] as $excerpts\n| if ($excerpts | length) > 200 then refuse(\"This page has more than 200 parts, and the review cannot show more. Nothing was published.\")\nelse (.address | if type == \"string\" and . != \"\" then . else null end) as $address\n| ($binding | tojson) as $state\n| {verdict:\"publish\",refusal:\"\",expectedBindingJson:$state,pageTitle:$all.title,\n   pageForm:{cinatraCmsPage:1,system:\"drupal\",page:{title:$all.title,address:$address,cmsAddress:(if $address then $address + \"/edit\" else null end)},excerpts:$excerpts,cinatraCall:{expectedBindingJson:$state}}}\nend end end end;\n{changes:[]} + check | .verdict",
+        "refusal": "def unseen: test(\"(?![ \\\\t\\\\r\\\\n])[\\\\p{C}\\\\p{Z}\\\\p{Default_Ignorable_Code_Point}\\\\x{2800}]\");\ndef seen: test(\"[^\\\\p{C}\\\\p{Z}\\\\p{Default_Ignorable_Code_Point}\\\\x{2800}\\\\s]\");\ndef named: (capture(\"\\\\A</?(?<tag>[a-zA-Z0-9-]*)\").tag | ascii_downcase) as $tag\n  | {a:\"a link\",img:\"a picture\",picture:\"a picture\",figure:\"a picture\",\"drupal-media\":\"a picture\",table:\"a table\",\n     br:\"a line break\",hr:\"a dividing line\",script:\"a script\",style:\"a style\",iframe:\"embedded media\",video:\"embedded media\",\n     audio:\"embedded media\",p:\"a paragraph of an unusual form\",li:\"a list or a quote of an unusual form\"}[$tag]\n    // (if startswith(\"<!--\") then \"a comment\" elif $tag | test(\"\\\\Ah[1-6]\\\\z\") then \"a heading of an unusual form\"\n        elif $tag | IN(\"ul\",\"ol\",\"blockquote\") then \"a list or a quote of an unusual form\" elif $tag | IN(\"b\",\"strong\",\"i\",\"em\") then \"formatted words of an unusual form\" elif $tag | IN(\"u\",\"s\",\"del\",\"ins\",\"span\",\"code\",\"sub\",\"sup\",\"small\",\"mark\") then \"words with a format\"\n        else \"an element\" end);\ndef odd_words: if test(\"&(?:#[0-9]+|#[xX][0-9a-fA-F]+|[a-zA-Z][a-zA-Z0-9]*);\") then \"a character that is written as a code\" elif contains(\"&\") then \"an ampersand\" elif unseen then \"an invisible character\"\n  elif seen | not then \"an empty paragraph, heading, list or quote\" else null end;\ndef supported: test(\"\\\\A/?(?:p|li|ul|ol|blockquote|h[1-6]|strong|b|em|i)>\");\ndef tag: .[:index(\">\")];\ndef words: .[index(\">\") + 1:];\ndef without_inline: split(\"<\") | (.[0] // \"\") + ([.[1:][] | if test(\"\\\\A/?(?:strong|b|em|i)>\") then words else \"<\" + . end] | join(\"\"));\ndef in_order: reduce (split(\"<\")[1:][] | tag) as $tag ([]; if $tag | startswith(\"/\") | not then . + [\"/\" + $tag] elif .[-1] == $tag then .[:-1] else . + [\"\"] end) == [];\ndef pieces: [without_inline | split(\"<\") | {tag:\"p\",words:(.[0] // \"\")}, (.[1:][] | {tag:(tag | if test(\"\\\\A(?:li|h[1-6])\\\\z\") then . else \"p\" end),words:words})\n  | select(.words | test(\"[^ \\\\t\\\\r\\\\n]\"))];\ndef odd: [split(\"<\")[1:][] | select(supported | not) | \"<\" + . | named] as $other\n  | if $other != [] then first($other[] | select(endswith(\"unusual form\") | not)) // $other[0]\n    elif in_order | not then \"tags that do not close in order\"\n    elif pieces == [] or (without_inline | test(\"<([a-z0-9]+)>[ \\\\t\\\\r\\\\n]*</\\\\1>\")) then \"an empty paragraph, heading, list or quote\"\n    else first(pieces[].words | odd_words | select(.)) // null end;\ndef readable($format): (contains(\"<\") | not) or $format == \"full_html\" or (($format | IN(\"basic_html\",\"content_format\")) and (contains(\"<h1>\") | not));\ndef formatted($stored;$field): $field == \"body\" or ($stored[$field][0] | has(\"format\"));\ndef text: if type == \"string\" then . elif type == \"number\" or type == \"boolean\" then tostring else \"\" end;\ndef exact: if . == [] then \"\" elif length == 1 and (.[0] | has(\"value\") and (keys - [\"format\",\"summary\",\"value\"] == []) and (.summary | . == null or . == \"\")\n    and (.format | . == null or type == \"string\") and (.value | . == null or type == \"string\" or type == \"number\" or type == \"boolean\")) then .[0].value | text else null end;\ndef block($region;$position): {region:$region,position:$position,\n  kind:(if .tag == \"li\" then \"list-item\" elif .tag == \"p\" then \"paragraph\" else \"heading\" end),\n  level:(if .tag | startswith(\"h\") then .tag[1:] | tonumber else null end),published:\"\",proposed:.words};\ndef refuse($why): {verdict:\"refused\",refusal:$why};\ndef check: .binding as $binding | .storedFields as $stored | .nodeId as $id | .instanceId as $site\n| if ($binding | type) == \"object\" and $binding.published == true then refuse(\"This page is public already. The agent publishes only a page that is not public yet, so nothing was published.\")\nelif ($binding | type == \"object\" and .published == false and .instanceId == $site and (.nid | tostring) == $id)\n    and ($stored | type == \"object\" and has(\"title\") and all(.[]; type == \"array\" and all(.[]; type == \"object\"))) | not\n  then refuse(\"The page could not be read, so nothing was published.\")\nelif any($stored[][]; has(\"uri\")) then refuse(\"This page has a link in a field of its own, which the review cannot show. The agent did not publish it.\")\nelse ($stored | del(.promote,.sticky) | with_entries(select(.value | . == [] or any(.[]; . == {} or has(\"value\"))))) as $fields\n| if any($fields[]; exact == null) then refuse(\"This page has a field that the review cannot show exactly as it is stored, so nothing was published.\")\nelif $fields.title | exact | seen | not then refuse(\"The page could not be read, so nothing was published.\")\nelse ($fields | map_values(exact) | with_entries(select(.value != \"\"))) as $all\n| ([$all | to_entries[] | if formatted($stored;.key) then $stored[.key][0].format as $format | .value | odd // (if readable($format) then empty else \"tags in a text format that shows them in another way\" end)\n     else .value | select((seen | not) or unseen) | \"an invisible character\" end] | .[0]) as $what\n| if $what then refuse(\"This page holds \\($what) in its text, which the review cannot show. The agent did not publish it.\")\nelse [($all.title | {tag:\"h1\",words:.} | block(\"title\";0)),\n      (\"body\", ($all | del(.title,.body) | keys_unsorted[]) | . as $field | $all[$field] // empty\n        | (if formatted($stored;$field) then pieces else [{tag:\"p\",words:.}] end) | to_entries[] | .key as $n | .value | block($field;$n))] as $excerpts\n| if ($excerpts | length) > 200 then refuse(\"This page has more than 200 parts, and the review cannot show more. Nothing was published.\")\nelse (.address | if type == \"string\" and . != \"\" then . else null end) as $address\n| ($binding | tojson) as $state\n| {verdict:\"publish\",refusal:\"\",expectedBindingJson:$state,pageTitle:$all.title,\n   pageForm:{cinatraCmsPage:1,system:\"drupal\",page:{title:$all.title,address:$address,cmsAddress:(if $address then $address + \"/edit\" else null end)},excerpts:$excerpts,cinatraCall:{expectedBindingJson:$state}}}\nend end end end;\n{changes:[]} + check | .refusal",
+        "expectedBindingJson": "def unseen: test(\"(?![ \\\\t\\\\r\\\\n])[\\\\p{C}\\\\p{Z}\\\\p{Default_Ignorable_Code_Point}\\\\x{2800}]\");\ndef seen: test(\"[^\\\\p{C}\\\\p{Z}\\\\p{Default_Ignorable_Code_Point}\\\\x{2800}\\\\s]\");\ndef named: (capture(\"\\\\A</?(?<tag>[a-zA-Z0-9-]*)\").tag | ascii_downcase) as $tag\n  | {a:\"a link\",img:\"a picture\",picture:\"a picture\",figure:\"a picture\",\"drupal-media\":\"a picture\",table:\"a table\",\n     br:\"a line break\",hr:\"a dividing line\",script:\"a script\",style:\"a style\",iframe:\"embedded media\",video:\"embedded media\",\n     audio:\"embedded media\",p:\"a paragraph of an unusual form\",li:\"a list or a quote of an unusual form\"}[$tag]\n    // (if startswith(\"<!--\") then \"a comment\" elif $tag | test(\"\\\\Ah[1-6]\\\\z\") then \"a heading of an unusual form\"\n        elif $tag | IN(\"ul\",\"ol\",\"blockquote\") then \"a list or a quote of an unusual form\" elif $tag | IN(\"b\",\"strong\",\"i\",\"em\") then \"formatted words of an unusual form\" elif $tag | IN(\"u\",\"s\",\"del\",\"ins\",\"span\",\"code\",\"sub\",\"sup\",\"small\",\"mark\") then \"words with a format\"\n        else \"an element\" end);\ndef odd_words: if test(\"&(?:#[0-9]+|#[xX][0-9a-fA-F]+|[a-zA-Z][a-zA-Z0-9]*);\") then \"a character that is written as a code\" elif contains(\"&\") then \"an ampersand\" elif unseen then \"an invisible character\"\n  elif seen | not then \"an empty paragraph, heading, list or quote\" else null end;\ndef supported: test(\"\\\\A/?(?:p|li|ul|ol|blockquote|h[1-6]|strong|b|em|i)>\");\ndef tag: .[:index(\">\")];\ndef words: .[index(\">\") + 1:];\ndef without_inline: split(\"<\") | (.[0] // \"\") + ([.[1:][] | if test(\"\\\\A/?(?:strong|b|em|i)>\") then words else \"<\" + . end] | join(\"\"));\ndef in_order: reduce (split(\"<\")[1:][] | tag) as $tag ([]; if $tag | startswith(\"/\") | not then . + [\"/\" + $tag] elif .[-1] == $tag then .[:-1] else . + [\"\"] end) == [];\ndef pieces: [without_inline | split(\"<\") | {tag:\"p\",words:(.[0] // \"\")}, (.[1:][] | {tag:(tag | if test(\"\\\\A(?:li|h[1-6])\\\\z\") then . else \"p\" end),words:words})\n  | select(.words | test(\"[^ \\\\t\\\\r\\\\n]\"))];\ndef odd: [split(\"<\")[1:][] | select(supported | not) | \"<\" + . | named] as $other\n  | if $other != [] then first($other[] | select(endswith(\"unusual form\") | not)) // $other[0]\n    elif in_order | not then \"tags that do not close in order\"\n    elif pieces == [] or (without_inline | test(\"<([a-z0-9]+)>[ \\\\t\\\\r\\\\n]*</\\\\1>\")) then \"an empty paragraph, heading, list or quote\"\n    else first(pieces[].words | odd_words | select(.)) // null end;\ndef readable($format): (contains(\"<\") | not) or $format == \"full_html\" or (($format | IN(\"basic_html\",\"content_format\")) and (contains(\"<h1>\") | not));\ndef formatted($stored;$field): $field == \"body\" or ($stored[$field][0] | has(\"format\"));\ndef text: if type == \"string\" then . elif type == \"number\" or type == \"boolean\" then tostring else \"\" end;\ndef exact: if . == [] then \"\" elif length == 1 and (.[0] | has(\"value\") and (keys - [\"format\",\"summary\",\"value\"] == []) and (.summary | . == null or . == \"\")\n    and (.format | . == null or type == \"string\") and (.value | . == null or type == \"string\" or type == \"number\" or type == \"boolean\")) then .[0].value | text else null end;\ndef block($region;$position): {region:$region,position:$position,\n  kind:(if .tag == \"li\" then \"list-item\" elif .tag == \"p\" then \"paragraph\" else \"heading\" end),\n  level:(if .tag | startswith(\"h\") then .tag[1:] | tonumber else null end),published:\"\",proposed:.words};\ndef refuse($why): {verdict:\"refused\",refusal:$why};\ndef check: .binding as $binding | .storedFields as $stored | .nodeId as $id | .instanceId as $site\n| if ($binding | type) == \"object\" and $binding.published == true then refuse(\"This page is public already. The agent publishes only a page that is not public yet, so nothing was published.\")\nelif ($binding | type == \"object\" and .published == false and .instanceId == $site and (.nid | tostring) == $id)\n    and ($stored | type == \"object\" and has(\"title\") and all(.[]; type == \"array\" and all(.[]; type == \"object\"))) | not\n  then refuse(\"The page could not be read, so nothing was published.\")\nelif any($stored[][]; has(\"uri\")) then refuse(\"This page has a link in a field of its own, which the review cannot show. The agent did not publish it.\")\nelse ($stored | del(.promote,.sticky) | with_entries(select(.value | . == [] or any(.[]; . == {} or has(\"value\"))))) as $fields\n| if any($fields[]; exact == null) then refuse(\"This page has a field that the review cannot show exactly as it is stored, so nothing was published.\")\nelif $fields.title | exact | seen | not then refuse(\"The page could not be read, so nothing was published.\")\nelse ($fields | map_values(exact) | with_entries(select(.value != \"\"))) as $all\n| ([$all | to_entries[] | if formatted($stored;.key) then $stored[.key][0].format as $format | .value | odd // (if readable($format) then empty else \"tags in a text format that shows them in another way\" end)\n     else .value | select((seen | not) or unseen) | \"an invisible character\" end] | .[0]) as $what\n| if $what then refuse(\"This page holds \\($what) in its text, which the review cannot show. The agent did not publish it.\")\nelse [($all.title | {tag:\"h1\",words:.} | block(\"title\";0)),\n      (\"body\", ($all | del(.title,.body) | keys_unsorted[]) | . as $field | $all[$field] // empty\n        | (if formatted($stored;$field) then pieces else [{tag:\"p\",words:.}] end) | to_entries[] | .key as $n | .value | block($field;$n))] as $excerpts\n| if ($excerpts | length) > 200 then refuse(\"This page has more than 200 parts, and the review cannot show more. Nothing was published.\")\nelse (.address | if type == \"string\" and . != \"\" then . else null end) as $address\n| ($binding | tojson) as $state\n| {verdict:\"publish\",refusal:\"\",expectedBindingJson:$state,pageTitle:$all.title,\n   pageForm:{cinatraCmsPage:1,system:\"drupal\",page:{title:$all.title,address:$address,cmsAddress:(if $address then $address + \"/edit\" else null end)},excerpts:$excerpts,cinatraCall:{expectedBindingJson:$state}}}\nend end end end;\n{changes:[]} + check | .expectedBindingJson",
+        "pageTitle": "def unseen: test(\"(?![ \\\\t\\\\r\\\\n])[\\\\p{C}\\\\p{Z}\\\\p{Default_Ignorable_Code_Point}\\\\x{2800}]\");\ndef seen: test(\"[^\\\\p{C}\\\\p{Z}\\\\p{Default_Ignorable_Code_Point}\\\\x{2800}\\\\s]\");\ndef named: (capture(\"\\\\A</?(?<tag>[a-zA-Z0-9-]*)\").tag | ascii_downcase) as $tag\n  | {a:\"a link\",img:\"a picture\",picture:\"a picture\",figure:\"a picture\",\"drupal-media\":\"a picture\",table:\"a table\",\n     br:\"a line break\",hr:\"a dividing line\",script:\"a script\",style:\"a style\",iframe:\"embedded media\",video:\"embedded media\",\n     audio:\"embedded media\",p:\"a paragraph of an unusual form\",li:\"a list or a quote of an unusual form\"}[$tag]\n    // (if startswith(\"<!--\") then \"a comment\" elif $tag | test(\"\\\\Ah[1-6]\\\\z\") then \"a heading of an unusual form\"\n        elif $tag | IN(\"ul\",\"ol\",\"blockquote\") then \"a list or a quote of an unusual form\" elif $tag | IN(\"b\",\"strong\",\"i\",\"em\") then \"formatted words of an unusual form\" elif $tag | IN(\"u\",\"s\",\"del\",\"ins\",\"span\",\"code\",\"sub\",\"sup\",\"small\",\"mark\") then \"words with a format\"\n        else \"an element\" end);\ndef odd_words: if test(\"&(?:#[0-9]+|#[xX][0-9a-fA-F]+|[a-zA-Z][a-zA-Z0-9]*);\") then \"a character that is written as a code\" elif contains(\"&\") then \"an ampersand\" elif unseen then \"an invisible character\"\n  elif seen | not then \"an empty paragraph, heading, list or quote\" else null end;\ndef supported: test(\"\\\\A/?(?:p|li|ul|ol|blockquote|h[1-6]|strong|b|em|i)>\");\ndef tag: .[:index(\">\")];\ndef words: .[index(\">\") + 1:];\ndef without_inline: split(\"<\") | (.[0] // \"\") + ([.[1:][] | if test(\"\\\\A/?(?:strong|b|em|i)>\") then words else \"<\" + . end] | join(\"\"));\ndef in_order: reduce (split(\"<\")[1:][] | tag) as $tag ([]; if $tag | startswith(\"/\") | not then . + [\"/\" + $tag] elif .[-1] == $tag then .[:-1] else . + [\"\"] end) == [];\ndef pieces: [without_inline | split(\"<\") | {tag:\"p\",words:(.[0] // \"\")}, (.[1:][] | {tag:(tag | if test(\"\\\\A(?:li|h[1-6])\\\\z\") then . else \"p\" end),words:words})\n  | select(.words | test(\"[^ \\\\t\\\\r\\\\n]\"))];\ndef odd: [split(\"<\")[1:][] | select(supported | not) | \"<\" + . | named] as $other\n  | if $other != [] then first($other[] | select(endswith(\"unusual form\") | not)) // $other[0]\n    elif in_order | not then \"tags that do not close in order\"\n    elif pieces == [] or (without_inline | test(\"<([a-z0-9]+)>[ \\\\t\\\\r\\\\n]*</\\\\1>\")) then \"an empty paragraph, heading, list or quote\"\n    else first(pieces[].words | odd_words | select(.)) // null end;\ndef readable($format): (contains(\"<\") | not) or $format == \"full_html\" or (($format | IN(\"basic_html\",\"content_format\")) and (contains(\"<h1>\") | not));\ndef formatted($stored;$field): $field == \"body\" or ($stored[$field][0] | has(\"format\"));\ndef text: if type == \"string\" then . elif type == \"number\" or type == \"boolean\" then tostring else \"\" end;\ndef exact: if . == [] then \"\" elif length == 1 and (.[0] | has(\"value\") and (keys - [\"format\",\"summary\",\"value\"] == []) and (.summary | . == null or . == \"\")\n    and (.format | . == null or type == \"string\") and (.value | . == null or type == \"string\" or type == \"number\" or type == \"boolean\")) then .[0].value | text else null end;\ndef block($region;$position): {region:$region,position:$position,\n  kind:(if .tag == \"li\" then \"list-item\" elif .tag == \"p\" then \"paragraph\" else \"heading\" end),\n  level:(if .tag | startswith(\"h\") then .tag[1:] | tonumber else null end),published:\"\",proposed:.words};\ndef refuse($why): {verdict:\"refused\",refusal:$why};\ndef check: .binding as $binding | .storedFields as $stored | .nodeId as $id | .instanceId as $site\n| if ($binding | type) == \"object\" and $binding.published == true then refuse(\"This page is public already. The agent publishes only a page that is not public yet, so nothing was published.\")\nelif ($binding | type == \"object\" and .published == false and .instanceId == $site and (.nid | tostring) == $id)\n    and ($stored | type == \"object\" and has(\"title\") and all(.[]; type == \"array\" and all(.[]; type == \"object\"))) | not\n  then refuse(\"The page could not be read, so nothing was published.\")\nelif any($stored[][]; has(\"uri\")) then refuse(\"This page has a link in a field of its own, which the review cannot show. The agent did not publish it.\")\nelse ($stored | del(.promote,.sticky) | with_entries(select(.value | . == [] or any(.[]; . == {} or has(\"value\"))))) as $fields\n| if any($fields[]; exact == null) then refuse(\"This page has a field that the review cannot show exactly as it is stored, so nothing was published.\")\nelif $fields.title | exact | seen | not then refuse(\"The page could not be read, so nothing was published.\")\nelse ($fields | map_values(exact) | with_entries(select(.value != \"\"))) as $all\n| ([$all | to_entries[] | if formatted($stored;.key) then $stored[.key][0].format as $format | .value | odd // (if readable($format) then empty else \"tags in a text format that shows them in another way\" end)\n     else .value | select((seen | not) or unseen) | \"an invisible character\" end] | .[0]) as $what\n| if $what then refuse(\"This page holds \\($what) in its text, which the review cannot show. The agent did not publish it.\")\nelse [($all.title | {tag:\"h1\",words:.} | block(\"title\";0)),\n      (\"body\", ($all | del(.title,.body) | keys_unsorted[]) | . as $field | $all[$field] // empty\n        | (if formatted($stored;$field) then pieces else [{tag:\"p\",words:.}] end) | to_entries[] | .key as $n | .value | block($field;$n))] as $excerpts\n| if ($excerpts | length) > 200 then refuse(\"This page has more than 200 parts, and the review cannot show more. Nothing was published.\")\nelse (.address | if type == \"string\" and . != \"\" then . else null end) as $address\n| ($binding | tojson) as $state\n| {verdict:\"publish\",refusal:\"\",expectedBindingJson:$state,pageTitle:$all.title,\n   pageForm:{cinatraCmsPage:1,system:\"drupal\",page:{title:$all.title,address:$address,cmsAddress:(if $address then $address + \"/edit\" else null end)},excerpts:$excerpts,cinatraCall:{expectedBindingJson:$state}}}\nend end end end;\n{changes:[]} + check | .pageTitle",
+        "pageForm": "def unseen: test(\"(?![ \\\\t\\\\r\\\\n])[\\\\p{C}\\\\p{Z}\\\\p{Default_Ignorable_Code_Point}\\\\x{2800}]\");\ndef seen: test(\"[^\\\\p{C}\\\\p{Z}\\\\p{Default_Ignorable_Code_Point}\\\\x{2800}\\\\s]\");\ndef named: (capture(\"\\\\A</?(?<tag>[a-zA-Z0-9-]*)\").tag | ascii_downcase) as $tag\n  | {a:\"a link\",img:\"a picture\",picture:\"a picture\",figure:\"a picture\",\"drupal-media\":\"a picture\",table:\"a table\",\n     br:\"a line break\",hr:\"a dividing line\",script:\"a script\",style:\"a style\",iframe:\"embedded media\",video:\"embedded media\",\n     audio:\"embedded media\",p:\"a paragraph of an unusual form\",li:\"a list or a quote of an unusual form\"}[$tag]\n    // (if startswith(\"<!--\") then \"a comment\" elif $tag | test(\"\\\\Ah[1-6]\\\\z\") then \"a heading of an unusual form\"\n        elif $tag | IN(\"ul\",\"ol\",\"blockquote\") then \"a list or a quote of an unusual form\" elif $tag | IN(\"b\",\"strong\",\"i\",\"em\") then \"formatted words of an unusual form\" elif $tag | IN(\"u\",\"s\",\"del\",\"ins\",\"span\",\"code\",\"sub\",\"sup\",\"small\",\"mark\") then \"words with a format\"\n        else \"an element\" end);\ndef odd_words: if test(\"&(?:#[0-9]+|#[xX][0-9a-fA-F]+|[a-zA-Z][a-zA-Z0-9]*);\") then \"a character that is written as a code\" elif contains(\"&\") then \"an ampersand\" elif unseen then \"an invisible character\"\n  elif seen | not then \"an empty paragraph, heading, list or quote\" else null end;\ndef supported: test(\"\\\\A/?(?:p|li|ul|ol|blockquote|h[1-6]|strong|b|em|i)>\");\ndef tag: .[:index(\">\")];\ndef words: .[index(\">\") + 1:];\ndef without_inline: split(\"<\") | (.[0] // \"\") + ([.[1:][] | if test(\"\\\\A/?(?:strong|b|em|i)>\") then words else \"<\" + . end] | join(\"\"));\ndef in_order: reduce (split(\"<\")[1:][] | tag) as $tag ([]; if $tag | startswith(\"/\") | not then . + [\"/\" + $tag] elif .[-1] == $tag then .[:-1] else . + [\"\"] end) == [];\ndef pieces: [without_inline | split(\"<\") | {tag:\"p\",words:(.[0] // \"\")}, (.[1:][] | {tag:(tag | if test(\"\\\\A(?:li|h[1-6])\\\\z\") then . else \"p\" end),words:words})\n  | select(.words | test(\"[^ \\\\t\\\\r\\\\n]\"))];\ndef odd: [split(\"<\")[1:][] | select(supported | not) | \"<\" + . | named] as $other\n  | if $other != [] then first($other[] | select(endswith(\"unusual form\") | not)) // $other[0]\n    elif in_order | not then \"tags that do not close in order\"\n    elif pieces == [] or (without_inline | test(\"<([a-z0-9]+)>[ \\\\t\\\\r\\\\n]*</\\\\1>\")) then \"an empty paragraph, heading, list or quote\"\n    else first(pieces[].words | odd_words | select(.)) // null end;\ndef readable($format): (contains(\"<\") | not) or $format == \"full_html\" or (($format | IN(\"basic_html\",\"content_format\")) and (contains(\"<h1>\") | not));\ndef formatted($stored;$field): $field == \"body\" or ($stored[$field][0] | has(\"format\"));\ndef text: if type == \"string\" then . elif type == \"number\" or type == \"boolean\" then tostring else \"\" end;\ndef exact: if . == [] then \"\" elif length == 1 and (.[0] | has(\"value\") and (keys - [\"format\",\"summary\",\"value\"] == []) and (.summary | . == null or . == \"\")\n    and (.format | . == null or type == \"string\") and (.value | . == null or type == \"string\" or type == \"number\" or type == \"boolean\")) then .[0].value | text else null end;\ndef block($region;$position): {region:$region,position:$position,\n  kind:(if .tag == \"li\" then \"list-item\" elif .tag == \"p\" then \"paragraph\" else \"heading\" end),\n  level:(if .tag | startswith(\"h\") then .tag[1:] | tonumber else null end),published:\"\",proposed:.words};\ndef refuse($why): {verdict:\"refused\",refusal:$why};\ndef check: .binding as $binding | .storedFields as $stored | .nodeId as $id | .instanceId as $site\n| if ($binding | type) == \"object\" and $binding.published == true then refuse(\"This page is public already. The agent publishes only a page that is not public yet, so nothing was published.\")\nelif ($binding | type == \"object\" and .published == false and .instanceId == $site and (.nid | tostring) == $id)\n    and ($stored | type == \"object\" and has(\"title\") and all(.[]; type == \"array\" and all(.[]; type == \"object\"))) | not\n  then refuse(\"The page could not be read, so nothing was published.\")\nelif any($stored[][]; has(\"uri\")) then refuse(\"This page has a link in a field of its own, which the review cannot show. The agent did not publish it.\")\nelse ($stored | del(.promote,.sticky) | with_entries(select(.value | . == [] or any(.[]; . == {} or has(\"value\"))))) as $fields\n| if any($fields[]; exact == null) then refuse(\"This page has a field that the review cannot show exactly as it is stored, so nothing was published.\")\nelif $fields.title | exact | seen | not then refuse(\"The page could not be read, so nothing was published.\")\nelse ($fields | map_values(exact) | with_entries(select(.value != \"\"))) as $all\n| ([$all | to_entries[] | if formatted($stored;.key) then $stored[.key][0].format as $format | .value | odd // (if readable($format) then empty else \"tags in a text format that shows them in another way\" end)\n     else .value | select((seen | not) or unseen) | \"an invisible character\" end] | .[0]) as $what\n| if $what then refuse(\"This page holds \\($what) in its text, which the review cannot show. The agent did not publish it.\")\nelse [($all.title | {tag:\"h1\",words:.} | block(\"title\";0)),\n      (\"body\", ($all | del(.title,.body) | keys_unsorted[]) | . as $field | $all[$field] // empty\n        | (if formatted($stored;$field) then pieces else [{tag:\"p\",words:.}] end) | to_entries[] | .key as $n | .value | block($field;$n))] as $excerpts\n| if ($excerpts | length) > 200 then refuse(\"This page has more than 200 parts, and the review cannot show more. Nothing was published.\")\nelse (.address | if type == \"string\" and . != \"\" then . else null end) as $address\n| ($binding | tojson) as $state\n| {verdict:\"publish\",refusal:\"\",expectedBindingJson:$state,pageTitle:$all.title,\n   pageForm:{cinatraCmsPage:1,system:\"drupal\",page:{title:$all.title,address:$address,cmsAddress:(if $address then $address + \"/edit\" else null end)},excerpts:$excerpts,cinatraCall:{expectedBindingJson:$state}}}\nend end end end;\n{changes:[]} + check | .pageForm",
+        "changes": "def unseen: test(\"(?![ \\\\t\\\\r\\\\n])[\\\\p{C}\\\\p{Z}\\\\p{Default_Ignorable_Code_Point}\\\\x{2800}]\");\ndef seen: test(\"[^\\\\p{C}\\\\p{Z}\\\\p{Default_Ignorable_Code_Point}\\\\x{2800}\\\\s]\");\ndef named: (capture(\"\\\\A</?(?<tag>[a-zA-Z0-9-]*)\").tag | ascii_downcase) as $tag\n  | {a:\"a link\",img:\"a picture\",picture:\"a picture\",figure:\"a picture\",\"drupal-media\":\"a picture\",table:\"a table\",\n     br:\"a line break\",hr:\"a dividing line\",script:\"a script\",style:\"a style\",iframe:\"embedded media\",video:\"embedded media\",\n     audio:\"embedded media\",p:\"a paragraph of an unusual form\",li:\"a list or a quote of an unusual form\"}[$tag]\n    // (if startswith(\"<!--\") then \"a comment\" elif $tag | test(\"\\\\Ah[1-6]\\\\z\") then \"a heading of an unusual form\"\n        elif $tag | IN(\"ul\",\"ol\",\"blockquote\") then \"a list or a quote of an unusual form\" elif $tag | IN(\"b\",\"strong\",\"i\",\"em\") then \"formatted words of an unusual form\" elif $tag | IN(\"u\",\"s\",\"del\",\"ins\",\"span\",\"code\",\"sub\",\"sup\",\"small\",\"mark\") then \"words with a format\"\n        else \"an element\" end);\ndef odd_words: if test(\"&(?:#[0-9]+|#[xX][0-9a-fA-F]+|[a-zA-Z][a-zA-Z0-9]*);\") then \"a character that is written as a code\" elif contains(\"&\") then \"an ampersand\" elif unseen then \"an invisible character\"\n  elif seen | not then \"an empty paragraph, heading, list or quote\" else null end;\ndef supported: test(\"\\\\A/?(?:p|li|ul|ol|blockquote|h[1-6]|strong|b|em|i)>\");\ndef tag: .[:index(\">\")];\ndef words: .[index(\">\") + 1:];\ndef without_inline: split(\"<\") | (.[0] // \"\") + ([.[1:][] | if test(\"\\\\A/?(?:strong|b|em|i)>\") then words else \"<\" + . end] | join(\"\"));\ndef in_order: reduce (split(\"<\")[1:][] | tag) as $tag ([]; if $tag | startswith(\"/\") | not then . + [\"/\" + $tag] elif .[-1] == $tag then .[:-1] else . + [\"\"] end) == [];\ndef pieces: [without_inline | split(\"<\") | {tag:\"p\",words:(.[0] // \"\")}, (.[1:][] | {tag:(tag | if test(\"\\\\A(?:li|h[1-6])\\\\z\") then . else \"p\" end),words:words})\n  | select(.words | test(\"[^ \\\\t\\\\r\\\\n]\"))];\ndef odd: [split(\"<\")[1:][] | select(supported | not) | \"<\" + . | named] as $other\n  | if $other != [] then first($other[] | select(endswith(\"unusual form\") | not)) // $other[0]\n    elif in_order | not then \"tags that do not close in order\"\n    elif pieces == [] or (without_inline | test(\"<([a-z0-9]+)>[ \\\\t\\\\r\\\\n]*</\\\\1>\")) then \"an empty paragraph, heading, list or quote\"\n    else first(pieces[].words | odd_words | select(.)) // null end;\ndef readable($format): (contains(\"<\") | not) or $format == \"full_html\" or (($format | IN(\"basic_html\",\"content_format\")) and (contains(\"<h1>\") | not));\ndef formatted($stored;$field): $field == \"body\" or ($stored[$field][0] | has(\"format\"));\ndef text: if type == \"string\" then . elif type == \"number\" or type == \"boolean\" then tostring else \"\" end;\ndef exact: if . == [] then \"\" elif length == 1 and (.[0] | has(\"value\") and (keys - [\"format\",\"summary\",\"value\"] == []) and (.summary | . == null or . == \"\")\n    and (.format | . == null or type == \"string\") and (.value | . == null or type == \"string\" or type == \"number\" or type == \"boolean\")) then .[0].value | text else null end;\ndef block($region;$position): {region:$region,position:$position,\n  kind:(if .tag == \"li\" then \"list-item\" elif .tag == \"p\" then \"paragraph\" else \"heading\" end),\n  level:(if .tag | startswith(\"h\") then .tag[1:] | tonumber else null end),published:\"\",proposed:.words};\ndef refuse($why): {verdict:\"refused\",refusal:$why};\ndef check: .binding as $binding | .storedFields as $stored | .nodeId as $id | .instanceId as $site\n| if ($binding | type) == \"object\" and $binding.published == true then refuse(\"This page is public already. The agent publishes only a page that is not public yet, so nothing was published.\")\nelif ($binding | type == \"object\" and .published == false and .instanceId == $site and (.nid | tostring) == $id)\n    and ($stored | type == \"object\" and has(\"title\") and all(.[]; type == \"array\" and all(.[]; type == \"object\"))) | not\n  then refuse(\"The page could not be read, so nothing was published.\")\nelif any($stored[][]; has(\"uri\")) then refuse(\"This page has a link in a field of its own, which the review cannot show. The agent did not publish it.\")\nelse ($stored | del(.promote,.sticky) | with_entries(select(.value | . == [] or any(.[]; . == {} or has(\"value\"))))) as $fields\n| if any($fields[]; exact == null) then refuse(\"This page has a field that the review cannot show exactly as it is stored, so nothing was published.\")\nelif $fields.title | exact | seen | not then refuse(\"The page could not be read, so nothing was published.\")\nelse ($fields | map_values(exact) | with_entries(select(.value != \"\"))) as $all\n| ([$all | to_entries[] | if formatted($stored;.key) then $stored[.key][0].format as $format | .value | odd // (if readable($format) then empty else \"tags in a text format that shows them in another way\" end)\n     else .value | select((seen | not) or unseen) | \"an invisible character\" end] | .[0]) as $what\n| if $what then refuse(\"This page holds \\($what) in its text, which the review cannot show. The agent did not publish it.\")\nelse [($all.title | {tag:\"h1\",words:.} | block(\"title\";0)),\n      (\"body\", ($all | del(.title,.body) | keys_unsorted[]) | . as $field | $all[$field] // empty\n        | (if formatted($stored;$field) then pieces else [{tag:\"p\",words:.}] end) | to_entries[] | .key as $n | .value | block($field;$n))] as $excerpts\n| if ($excerpts | length) > 200 then refuse(\"This page has more than 200 parts, and the review cannot show more. Nothing was published.\")\nelse (.address | if type == \"string\" and . != \"\" then . else null end) as $address\n| ($binding | tojson) as $state\n| {verdict:\"publish\",refusal:\"\",expectedBindingJson:$state,pageTitle:$all.title,\n   pageForm:{cinatraCmsPage:1,system:\"drupal\",page:{title:$all.title,address:$address,cmsAddress:(if $address then $address + \"/edit\" else null end)},excerpts:$excerpts,cinatraCall:{expectedBindingJson:$state}}}\nend end end end;\n{changes:[]} + check | .changes"
+      },
+      "llm_config": null,
+      "retry": false,
+      "component_plugin_name": "NodesPlugin",
+      "component_plugin_version": "26.1.0"
+    },
+    "publication_branch": {
+      "component_type": "BranchingNode",
+      "id": "publication_branch",
+      "name": "Go on only with a page that can be shown",
+      "metadata": {
+        "cinatra": {
+          "riskClass": "read_only",
+          "requiresApproval": false,
+          "description": "publish goes on to the page snapshot and its review. Every other verdict ends as a refusal."
+        }
+      },
+      "inputs": [
+        {
+          "title": "verdict",
+          "type": "string"
+        }
+      ],
+      "outputs": [],
+      "branches": [
+        "default",
+        "publish"
+      ],
+      "mapping": {
+        "publish": "publish"
+      }
+    },
+    "reviewed_branch": {
+      "component_type": "BranchingNode",
+      "id": "reviewed_branch",
+      "name": "Take the reviewed step",
+      "metadata": {
+        "cinatra": {
+          "riskClass": "read_only",
+          "requiresApproval": false,
+          "description": "After the review, publication goes on to publish_page and edit to load_node. Everything else writes nothing."
+        }
+      },
+      "inputs": [
+        {
+          "title": "verdict",
+          "type": "string"
+        }
+      ],
+      "outputs": [],
+      "branches": [
+        "default",
+        "publication",
+        "edit"
+      ],
+      "mapping": {
+        "publication": "publication",
+        "edit": "edit"
+      }
+    },
+    "publish_page": {
+      "component_type": "ApiNode",
+      "id": "publish_page",
+      "name": "Publish the page",
+      "url": "{{CINATRA_BASE_URL}}/api/agents/passthrough",
+      "http_method": "POST",
+      "data": {
+        "tool": "drupal_node_publish",
+        "input": {
+          "instanceId": "{{ instanceId }}",
+          "nodeId": "{{ nodeId }}",
+          "expectedBindingJson": "{{ expectedBindingJson }}"
+        },
+        "agent_run_id": "{{ agent_run_id }}",
+        "reviewed_page": "{# pyagentspec-input-hint (do not remove): {{ reviewedPage }} #}{{ reviewedPage | tojson }}"
+      },
+      "inputs": [
+        {
+          "title": "instanceId",
+          "type": "string"
+        },
+        {
+          "title": "nodeId",
+          "type": "string"
+        },
+        {
+          "title": "expectedBindingJson",
+          "type": "string",
+          "default": ""
+        },
+        {
+          "title": "agent_run_id",
+          "type": "string"
+        },
+        {
+          "title": "reviewedPage",
+          "type": "array",
+          "json_schema": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "artifactId": {
+                  "type": "string"
+                },
+                "representationRevisionId": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "artifactId",
+                "representationRevisionId"
+              ]
+            }
+          },
+          "default": []
+        }
+      ],
+      "outputs": [
+        {
+          "title": "ok",
+          "type": "boolean",
+          "default": false
+        },
+        {
+          "title": "message",
+          "type": "string",
+          "default": ""
+        }
+      ],
+      "metadata": {
+        "cinatra": {
+          "riskClass": "write",
+          "requiresApproval": false,
+          "publishes": true,
+          "packageName": "@cinatra-ai/drupal-agent",
+          "publishRows": [
+            {
+              "label": "Drupal site",
+              "input": "instanceId"
+            },
+            {
+              "label": "Node",
+              "input": "nodeId"
+            },
+            {
+              "kind": "artifacts",
+              "label": "Page",
+              "input": "reviewedPage"
+            }
+          ],
+          "description": "Publishes the page after the person's decision. The card shows the reviewed snapshot, which also records the state of the page: the application takes that state only from a snapshot the person was shown. The site refuses a page that changed since."
+        }
+      }
+    },
+    "publish_result": {
+      "component_type": "PluginTemplateNode",
+      "id": "publish_result",
+      "name": "See whether the page was published",
+      "metadata": {
+        "cinatra": {
+          "riskClass": "read_only",
+          "requiresApproval": false,
+          "description": "published only when the site's connector answers ok."
+        }
+      },
+      "inputs": [
+        {
+          "title": "ok",
+          "type": "boolean",
+          "default": false
+        }
+      ],
+      "outputs": [
+        {
+          "title": "output",
+          "type": "string"
+        }
+      ],
+      "branches": [
+        "next"
+      ],
+      "input_mapping": {},
+      "output_mapping": {},
+      "template": "{# pyagentspec-input-hint (do not remove): {{ ok }} #}{% if ok is true %}published{% else %}refused{% endif %}",
+      "component_plugin_name": "NodesPlugin",
+      "component_plugin_version": "26.1.0"
+    },
+    "publish_result_branch": {
+      "component_type": "BranchingNode",
+      "id": "publish_result_branch",
+      "name": "Go on only with a published page",
+      "metadata": {
+        "cinatra": {
+          "riskClass": "read_only",
+          "requiresApproval": false,
+          "description": "A published page ends the run with an empty reason. Every other result ends as a refusal."
+        }
+      },
+      "inputs": [
+        {
+          "title": "verdict",
+          "type": "string"
+        }
+      ],
+      "outputs": [],
+      "branches": [
+        "default",
+        "published"
+      ],
+      "mapping": {
+        "published": "published"
+      }
+    },
+    "publication_refusal": {
+      "component_type": "PluginTemplateNode",
+      "id": "publication_refusal",
+      "name": "Take the sentence of the refusal",
+      "metadata": {
+        "cinatra": {
+          "riskClass": "read_only",
+          "requiresApproval": false,
+          "description": "The question what is meant when the request was unclear. Else the check's sentence, else the connector's own message, else a stated sentence."
+        }
+      },
+      "inputs": [
+        {
+          "title": "request",
+          "type": "string",
+          "default": ""
+        },
+        {
+          "title": "refusal",
+          "type": "string",
+          "default": ""
+        },
+        {
+          "title": "message",
+          "type": "string",
+          "default": ""
+        }
+      ],
+      "outputs": [
+        {
+          "title": "output",
+          "type": "string"
+        }
+      ],
+      "branches": [
+        "next"
+      ],
+      "input_mapping": {},
+      "output_mapping": {},
+      "template": "{# pyagentspec-input-hint (do not remove): {{ request }} {{ refusal }} {{ message }} #}{% if request != \"publication\" %}It is not clear whether this page should be changed or published, and the agent does only one of the two for each request. Which of the two do you want? Nothing was saved or published.{% else %}{{ (refusal or \"\") | trim or (message or \"\") | trim or \"It could not be verified that the page was published. Look at the page before you try again.\" }}{% endif %}",
+      "component_plugin_name": "NodesPlugin",
+      "component_plugin_version": "26.1.0"
     },
     "read_node": {
       "component_type": "ApiNode",
@@ -1060,8 +2298,8 @@
       "data": {
         "agent_id": "drupal-agent",
         "toolbox_ids": [],
-        "system": "You are the Drupal change composer. No toolbox joins this turn: Do NOT call any MCP tool. You receive the node's current values as the read step answered them and the user's `instructions`, and you fill three declared output fields: `pageTitle`, `proposedFields` and `pageForm`. You write nothing to the site.\n\n## Rules\n\n1. Apply only changes explicitly requested. Do not touch fields not mentioned by the user.\n2. Compare every requested change (each instruction, or each reviewer finding on a repair-shaped task) against the values the read step answered. A field whose requested value already EXACTLY equals its current value needs no change; a request or finding too vague to translate into a concrete field change safely is not actionable (Rule 1 — never guess).\n3. Repair-shaped tasks: when `instructions` describe reviewer findings on a change already proposed for this node, the findings ARE the request. If a finding names a specific field or region (e.g. \"the title\", \"the second paragraph\"), scope your change to that field. Apply only what the findings ask for.\n\n## What each output field holds\n\n- `pageTitle` — the node's title as read.\n- `proposedFields` — one item per field the change touches: `field` is `title`, `body` or a `field_` name the read returned, and `value` is the complete new value of that field (for `body`, the complete new source markup). No item for a field the change does not touch, and never an empty value for a field the instructions did not ask to change.\n- `pageForm` — the page snapshot's content form, by the rules below.\n\n## The page form\n\n- `cinatraCmsPage` is 1 and `system` is \"drupal\".\n- `page.title` is the title as read. `page.address` is the `address` the read step answered, or null when it is empty. `page.cmsAddress` is that address followed by `/edit`, or null when the address is empty. The form has no `readAt` key.\n- `excerpts` lists the changed blocks in page order, ONE entry per changed block and none for an unchanged one. `region` is the field the block lives in (`title`, `body` or the `field_` name).\n- The title is one block: region `title`, position 0, kind `heading`, level 1.\n- The value of every other field is split into its top-level blocks in document order by ONE rule: a heading element h1 to h6 is kind `heading` with its level; a paragraph is kind `paragraph`; every item of a list is its own block of kind `list-item`; a value without markup is one paragraph block at position 0. `level` is null for a block that is not a heading.\n- `position` is the block's zero-based index inside its region.\n- `published` is the block's plain words as read and `proposed` its plain words after the change, with every markup tag removed. An added block has `published` '' and a removed block `proposed` ''.\n- A read that failed (the read step's `error.code` is not empty) or a change that touches nothing answers `excerpts` [] and `proposedFields` [].\n\n## Example\n\nThe title and two blocks of the body change; every other block stays as it is:\n\n--- example form begin ---\n{\"cinatraCmsPage\":1,\"system\":\"drupal\",\"page\":{\"title\":\"Opening hours\",\"address\":\"https://www.example.org/node/7\",\"cmsAddress\":\"https://www.example.org/node/7/edit\"},\"excerpts\":[{\"region\":\"title\",\"position\":0,\"kind\":\"heading\",\"level\":1,\"published\":\"Opening hours\",\"proposed\":\"Opening hours and holidays\"},{\"region\":\"body\",\"position\":1,\"kind\":\"paragraph\",\"level\":null,\"published\":\"We open at nine on weekdays.\",\"proposed\":\"We open at eight on weekdays.\"},{\"region\":\"body\",\"position\":3,\"kind\":\"list-item\",\"level\":null,\"published\":\"Saturday: closed\",\"proposed\":\"Saturday: ten to two\"}]}\n--- example form end ---\n\n## How inputs arrive\n\nInputs are injected via the flow conversation history. Read `instructions`, `title`, `body`, `fieldValues`, `address` and `error` from the most recent user message.",
-        "user": "Inputs:\n- instructions: {{ instructions }}\n- title: {{ title }}\n- body: {{ body }}\n- fieldValues: {{ fieldValues }}\n- address: {{ address }}\n- error: {{ error }}\n\nApply only the requested change and fill the three declared output fields as the system instructions state.",
+        "system": "You are the Drupal change composer. No toolbox joins this turn: Do NOT call any MCP tool. You receive the node's current values as the read step answered them and the user's `instructions`, and you fill four declared output fields: `pageTitle`, `proposedFields`, `task` and `pageForm`. You write nothing to the site.\n\n## Rules\n\n1. Apply only changes explicitly requested. Do not touch fields not mentioned by the user.\n2. Compare every requested change (each instruction, or each reviewer finding on a repair-shaped task) against the values the read step answered. A field whose requested value already EXACTLY equals its current value needs no change; a request or finding too vague to translate into a concrete field change safely is not actionable (Rule 1 — never guess).\n3. Repair-shaped tasks: when `instructions` describe reviewer findings on a change already proposed for this node, the findings ARE the request. If a finding names a specific field or region (e.g. \"the title\", \"the second paragraph\"), scope your change to that field. Apply only what the findings ask for.\n\n## What each output field holds\n\n- `pageTitle` — the node's title as read.\n- `proposedFields` — one item per field the change touches: `field` is `title`, `body` or a `field_` name the read returned, and `value` is the complete new value of that field (for `body`, the complete new source markup). No item for a field the change does not touch, and never an empty value for a field the instructions did not ask to change.\n- `task` — one word for what the user's instructions ask for: `edit`, `publish` or `unclear`. `edit` when they ask for no publication; reviewer findings and corrections are always `edit`. `publish` only when they explicitly ask to publish this page now and ask for nothing else about it. In every other case `unclear`: they ask for a change and for a publication, for a publication at a later time, or you are not sure what they ask for. A word about a publication that belongs to the text or to a field, such as a date of publication to change, is no request to publish. A request to publish is not a change of a field, so it adds no item to `proposedFields`.\n- `pageForm` — the page snapshot's content form, by the rules below.\n\n## The page form\n\n- `cinatraCmsPage` is 1 and `system` is \"drupal\".\n- `page.title` is the title as read. `page.address` is the `address` the read step answered, or null when it is empty. `page.cmsAddress` is that address followed by `/edit`, or null when the address is empty. The form has no `readAt` key.\n- `excerpts` lists the changed blocks in page order, ONE entry per changed block and none for an unchanged one. `region` is the field the block lives in (`title`, `body` or the `field_` name).\n- The title is one block: region `title`, position 0, kind `heading`, level 1.\n- The value of every other field is split into its top-level blocks in document order by ONE rule: a heading element h1 to h6 is kind `heading` with its level; a paragraph is kind `paragraph`; every item of a list is its own block of kind `list-item`; a value without markup is one paragraph block at position 0. `level` is null for a block that is not a heading.\n- `position` is the block's zero-based index inside its region.\n- `published` is the block's plain words as read and `proposed` its plain words after the change, with every markup tag removed. An added block has `published` '' and a removed block `proposed` ''.\n- A read that failed (the read step's `error.code` is not empty) or a change that touches nothing answers `excerpts` [] and `proposedFields` [].\n\n## Example\n\nThe title and two blocks of the body change; every other block stays as it is:\n\n--- example form begin ---\n{\"cinatraCmsPage\":1,\"system\":\"drupal\",\"page\":{\"title\":\"Opening hours\",\"address\":\"https://www.example.org/node/7\",\"cmsAddress\":\"https://www.example.org/node/7/edit\"},\"excerpts\":[{\"region\":\"title\",\"position\":0,\"kind\":\"heading\",\"level\":1,\"published\":\"Opening hours\",\"proposed\":\"Opening hours and holidays\"},{\"region\":\"body\",\"position\":1,\"kind\":\"paragraph\",\"level\":null,\"published\":\"We open at nine on weekdays.\",\"proposed\":\"We open at eight on weekdays.\"},{\"region\":\"body\",\"position\":3,\"kind\":\"list-item\",\"level\":null,\"published\":\"Saturday: closed\",\"proposed\":\"Saturday: ten to two\"}]}\n--- example form end ---\n\n## How inputs arrive\n\nInputs are injected via the flow conversation history. Read `instructions`, `title`, `body`, `fieldValues`, `address` and `error` from the most recent user message.",
+        "user": "Inputs:\n- instructions: {{ instructions }}\n- title: {{ title }}\n- body: {{ body }}\n- fieldValues: {{ fieldValues }}\n- address: {{ address }}\n- error: {{ error }}\n\nApply only the requested change and fill the four declared output fields as the system instructions state.",
         "agent_run_id": "{{ agent_run_id }}",
         "cinatra_llm": {
           "preferredProvider": "openai",
@@ -1142,6 +2380,18 @@
                 }
               }
             }
+          }
+        },
+        {
+          "title": "task",
+          "type": "string",
+          "description": "edit, publish or unclear. edit: the instructions ask for no publication. publish: they only ask to publish this page now. unclear: everything else. Only edit and publish lead to a step that writes.",
+          "json_schema": {
+            "enum": [
+              "edit",
+              "publish",
+              "unclear"
+            ]
           }
         },
         {
@@ -1351,7 +2601,13 @@
         "tool": "artifacts_get",
         "input": {
           "artifactId": "{{ pageArtifactId }}",
-          "reviewTargets": "[{\"artifactId\": \"{{ pageArtifactId }}\", \"representationRevisionId\": \"{{ pageRevisionId }}\"}]"
+          "reviewTargets": "[{\"artifactId\": \"{{ pageArtifactId }}\", \"representationRevisionId\": \"{{ pageRevisionId }}\"}]",
+          "reviewedPage": [
+            {
+              "artifactId": "{{ pageArtifactId }}",
+              "representationRevisionId": "{{ pageRevisionId }}"
+            }
+          ]
         },
         "agent_run_id": "{{ cinatra_run_id }}",
         "result_input_passthrough": true,
@@ -1379,6 +2635,29 @@
           "title": "reviewTargets",
           "type": "string",
           "default": "[]"
+        },
+        {
+          "title": "reviewedPage",
+          "type": "array",
+          "json_schema": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "artifactId": {
+                  "type": "string"
+                },
+                "representationRevisionId": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "artifactId",
+                "representationRevisionId"
+              ]
+            }
+          },
+          "default": []
         }
       ],
       "metadata": {
@@ -1387,7 +2666,7 @@
           "publishes": false,
           "requiresApproval": false,
           "packageName": "@cinatra-ai/drupal-agent",
-          "description": "The step reads the filed page snapshot with the application's artifacts_get, so a snapshot this package may not read ends the run before the review. The application then gives back the call's input, so the one-target set (the filed snapshot and its revision) reaches the review step as JSON text. The review step checks that set itself. This step writes nothing."
+          "description": "The step reads the filed page snapshot with the application's artifacts_get, so a snapshot this package may not read ends the run before the review. The application then gives back the call's input, so the one-target set (the filed snapshot and its revision) reaches the review step as JSON text. The review step checks that set itself. The publish card needs the same set as a list, so the call carries it a second time in that form. This step writes nothing."
         }
       }
     },
@@ -1442,7 +2721,7 @@
       "url": "{{CINATRA_BASE_URL}}/api/llm-bridge",
       "http_method": "POST",
       "data": {
-        "system": "You are the Drupal content editor. Apply only the user's requested fields to the specified node after the page snapshot's human review. The read step supplies title, body, fieldValues, nodeStatus, nodeBundle, nodeLanguage and error from drupal_node_get. Caller status and bundle hints are not authority.\n\n## Rules\n\n1. Never write when error.code is non-empty or nodeStatus is unknown. Return a REFUSAL RESULT with the actual reason. Do not guess a status, bundle, field or value.\n2. Compare requested values against the read values before any content write. If no concrete field differs, make NO content write (including no draft creation) and return the NO-CHANGE RESULT. A reviewer finding is never a publish request. An explicit user publish request remains allowed through drupal_node_publish, even without a field edit.\n3. Apply only the fields explicitly requested; build fields from proposedFields. Never include an empty string for a field that was not requested. The existing review step and connector's CMS review/write-authority gates remain mandatory.\n4. A published node is edited through ONE atomic call to drupal_node_create_draft_revision with instanceId + nodeId + fields + language: nodeLanguage + expectedFields. Build expectedFields only from the actual earlier read, for exactly the fields being edited. It compares against the module preimage and grants no write authority. If a requested field changed while human review ran, honor the refusal, make no retry and ask for a fresh read/review through the ordinary flow. A published edit requires the non-empty language from the actual read; never guess the site default. The connector discovers the site's authorized protected non-published/non-default moderation state and saves approved fields on a revision of the SAME node. Never call drupal_node_update after a draft call: the generic update addresses the live default node, not that protected revision. Never create a new node as a fallback.\n5. Only a node actually read as draft can use drupal_node_update with instanceId + nodeId + fields. A caller hint cannot make a published node writable. If a fresh connector read disagrees, honor its refusal.\n6. Without the released Cinatra Drupal module tools, readable preimage, a Content Moderation workflow, an authorized unpublished non-default transition, or exact language-bound revision reading, the connector refuses BEFORE dispatching its writer. State its actual reason plainly. Update the existing Cinatra module and deliberately expose its tools through the site's maintained MCP profile; a separate new page is allowed only by the person's independent explicit choice. Never fall back to a live edit, a stray new node, direct REST, or unsupported revision selector arguments.\n7. A tool error, pending_review, rejected review, or unavailable/failed readback is not a successful saved edit. Stop, preserve the actual reason in a REFUSAL RESULT, and never manufacture changes, a saved revision identifier, proposalId or success. Only an actual successful verified write permits a diff. For a published edit its before-values come from the actual bound pendingDraft.beforeFields; the earlier read is only the expectedFields comparison. After-values must match independently read saved fields, not merely echo requested values. Unpublished before-values still use the supplied read step.\n8. The successful published result carries pendingDraft.fields from an independent exact-revision read, and pendingDraft.revisionId matching revision_id. Inspect both before reporting a saved edit. For each changed text field, take before from pendingDraft.beforeFields[field] and after from pendingDraft.fields[field], each a single stored item.value. Never use the earlier generic read as a published before-value, or proposedFields/the write request as an after-value. Keep format and summary as stored metadata; do not invent their values. Missing or non-text stored values prevent a text diff and require a visible reason. The final output has only the declared nodeId, changes, reason and outcome: do not mint undeclared proposalId or changeSetId fields. Never reuse a proposalId from an earlier diff, and never invent a revision identifier.\n9. A failure after writer dispatch may mean a draft was saved. Preserve the tool's inspection-required or uncertain outcome in reason; make no retry, generic update, publish call or success claim. Never claim \"No content was written\" after writer dispatch unless the actual result proves rollback. Do not replace uncertainty with the before-write refusal example.\n10. The declared outcome is always one of saved, no_change or refused (see The outcome below). A tool error or a tool denial is always refused, with a non-empty reason.\n\n## Repair-shaped tasks\n\nReviewer findings are the request. Apply only the named fields or regions. A vague or already satisfied finding needs no content write. Do not broaden a repair into unrelated changes. The same comparison guard, human review, protected atomic draft path and refusal rules apply. Never publish because a reviewer finding asks for a correction; drupal_node_publish needs the user's explicit publish request.\n\n## Steps\n\nSTEP 1 — The page has already been read and the proposed page snapshot filed and reviewed. Use only the supplied read values and reviewed proposedFields; honor error and unknown status.\nSTEP 2 — Compare fields. If none needs changing, make no content write. Otherwise, for published call drupal_node_create_draft_revision once with instanceId, nodeId, fields, language: nodeLanguage and expectedFields built from the actual read values of exactly those requested fields; refuse an empty nodeLanguage without a content write; for draft call drupal_node_update once with instanceId, nodeId and fields. No draft-then-update sequence.\nSTEP 3 — Inspect the actual result. Held, refused, failed, or unverified writes return a reason and no diff. Do not report a pending review as success. The supported published route requires independent exact-revision MCP readback before success. Publishing is never automatic: call drupal_node_publish only on an explicit user publish request and only if preceding required operations succeeded.\nSTEP 4 — Return the declared JSON nodeId, changes, reason and outcome. The reason is empty on success and on an ordinary no-change result. On a successful field edit, include only actual changed fields with the bound module before-values for published edits (the supplied read for unpublished edits) and independently confirmed after-values; use pendingDraft.fields for published after-values and retain the actual tool revision only as its correlation, without adding undeclared output fields.\n\n## The outcome\n\nThe declared outcome is required and is exactly one of these three values.\n- saved: an actual, verified write (a field edit with its diff, or an explicitly requested publication that succeeded). The reason is empty.\n- no_change: no content write was needed because the reviewed proposedFields is empty, or each proposed field already equals its value in the supplied read. changes is [] and the reason is empty. A reviewed proposal with a field that differs from the read is never no_change.\n- refused: every other case. A tool error, a tool denial or refusal, pending_review, a rejected review, a failed or unverified readback, an uncertain outcome after writer dispatch, a read error or unknown status, and a reviewed proposal with a differing field that saved nothing are always refused. changes is [] and the reason states the actual cause in one sentence; it is never empty.\nThe next step checks this outcome against the reviewed proposal and the read. A refused outcome, or a no_change or saved answer that the proposal and the read do not support, ends the run as failed with the reason.\n\nSUCCESSFUL EDIT: {\"nodeId\":\"7\",\"changes\":[{\"field\":\"title\",\"before\":\"Old\",\"after\":\"New\"}],\"reason\":\"\",\"outcome\":\"saved\"}\nBEFORE-WRITE REFUSAL RESULT: {\"nodeId\":\"7\",\"changes\":[],\"reason\":\"The site cannot safely save and read a protected draft revision of this published page. No content was written.\",\"outcome\":\"refused\"}\nAFTER-DISPATCH REFUSAL RESULT: {\"nodeId\":\"7\",\"changes\":[],\"reason\":\"A draft may have been saved; inspection required because the exact stored revision could not be verified.\",\"outcome\":\"refused\"}\nThe NO-CHANGE RESULT has outcome no_change, changes [] and an empty reason. It is allowed only when the no_change condition above holds, and it is never a default answer.\n\nNever pad changes with a no-op, and never attach a proposalId or changeSetId to a refusal or no-change result. An explicit publish-only request yields no field diff; retain changes:[]; its outcome is saved when the publication succeeded, and refused with the failure in reason when publication was refused. Never hide a refusal as an ordinary no-change result.\n",
+        "system": "You are the Drupal content editor. Apply only the user's requested fields to the specified node after the page snapshot's human review. The read step supplies title, body, fieldValues, nodeStatus, nodeBundle, nodeLanguage and error from drupal_node_get. Caller status and bundle hints are not authority.\n\n## Rules\n\n1. Never write when error.code is non-empty or nodeStatus is unknown. Return a REFUSAL RESULT with the actual reason. Do not guess a status, bundle, field or value.\n2. Compare requested values against the read values before any content write. If no concrete field differs, make NO content write (including no draft creation) and return the NO-CHANGE RESULT. This step never publishes a page: a publication is a step of its own.\n3. Apply only the fields explicitly requested; build fields from proposedFields. Never include an empty string for a field that was not requested. The existing review step and connector's CMS review/write-authority gates remain mandatory.\n4. A published node is edited through ONE atomic call to drupal_node_create_draft_revision with instanceId + nodeId + fields + language: nodeLanguage + expectedFields. Build expectedFields only from the actual earlier read, for exactly the fields being edited. It compares against the module preimage and grants no write authority. If a requested field changed while human review ran, honor the refusal, make no retry and ask for a fresh read/review through the ordinary flow. A published edit requires the non-empty language from the actual read; never guess the site default. The connector discovers the site's authorized protected non-published/non-default moderation state and saves approved fields on a revision of the SAME node. Never call drupal_node_update after a draft call: the generic update addresses the live default node, not that protected revision. Never create a new node as a fallback.\n5. Only a node actually read as draft can use drupal_node_update with instanceId + nodeId + fields. A caller hint cannot make a published node writable. If a fresh connector read disagrees, honor its refusal.\n6. Without the released Cinatra Drupal module tools, readable preimage, a Content Moderation workflow, an authorized unpublished non-default transition, or exact language-bound revision reading, the connector refuses BEFORE dispatching its writer. State its actual reason plainly. Update the existing Cinatra module and deliberately expose its tools through the site's maintained MCP profile; a separate new page is allowed only by the person's independent explicit choice. Never fall back to a live edit, a stray new node, direct REST, or unsupported revision selector arguments.\n7. A tool error, pending_review, rejected review, or unavailable/failed readback is not a successful saved edit. Stop, preserve the actual reason in a REFUSAL RESULT, and never manufacture changes, a saved revision identifier, proposalId or success. Only an actual successful verified write permits a diff. For a published edit its before-values come from the actual bound pendingDraft.beforeFields; the earlier read is only the expectedFields comparison. After-values must match independently read saved fields, not merely echo requested values. Unpublished before-values still use the supplied read step.\n8. The successful published result carries pendingDraft.fields from an independent exact-revision read, and pendingDraft.revisionId matching revision_id. Inspect both before reporting a saved edit. For each changed text field, take before from pendingDraft.beforeFields[field] and after from pendingDraft.fields[field], each a single stored item.value. Never use the earlier generic read as a published before-value, or proposedFields/the write request as an after-value. Keep format and summary as stored metadata; do not invent their values. Missing or non-text stored values prevent a text diff and require a visible reason. The final output has only the declared nodeId, changes, reason and outcome: do not mint undeclared proposalId or changeSetId fields. Never reuse a proposalId from an earlier diff, and never invent a revision identifier.\n9. A failure after writer dispatch may mean a draft was saved. Preserve the tool's inspection-required or uncertain outcome in reason; make no retry, generic update, publish call or success claim. Never claim \"No content was written\" after writer dispatch unless the actual result proves rollback. Do not replace uncertainty with the before-write refusal example.\n10. The declared outcome is always one of saved, no_change or refused (see The outcome below). A tool error or a tool denial is always refused, with a non-empty reason.\n\n## Repair-shaped tasks\n\nReviewer findings are the request. Apply only the named fields or regions. A vague or already satisfied finding needs no content write. Do not broaden a repair into unrelated changes. The same comparison guard, human review, protected atomic draft path and refusal rules apply. This step never publishes a page, and a reviewer finding is never a publish request.\n\n## Steps\n\nSTEP 1 — The page has already been read and the proposed page snapshot filed and reviewed. Use only the supplied read values and reviewed proposedFields; honor error and unknown status.\nSTEP 2 — Compare fields. If none needs changing, make no content write. Otherwise, for published call drupal_node_create_draft_revision once with instanceId, nodeId, fields, language: nodeLanguage and expectedFields built from the actual read values of exactly those requested fields; refuse an empty nodeLanguage without a content write; for draft call drupal_node_update once with instanceId, nodeId and fields. No draft-then-update sequence.\nSTEP 3 — Inspect the actual result. Held, refused, failed, or unverified writes return a reason and no diff. Do not report a pending review as success. The supported published route requires independent exact-revision MCP readback before success. This step never publishes a page.\nSTEP 4 — Return the declared JSON nodeId, changes, reason and outcome. The reason is empty on success and on an ordinary no-change result. On a successful field edit, include only actual changed fields with the bound module before-values for published edits (the supplied read for unpublished edits) and independently confirmed after-values; use pendingDraft.fields for published after-values and retain the actual tool revision only as its correlation, without adding undeclared output fields.\n\n## The outcome\n\nThe declared outcome is required and is exactly one of these three values.\n- saved: an actual, verified write (a field edit with its diff). The reason is empty.\n- no_change: no content write was needed because the reviewed proposedFields is empty, or each proposed field already equals its value in the supplied read. changes is [] and the reason is empty. A reviewed proposal with a field that differs from the read is never no_change.\n- refused: every other case. A tool error, a tool denial or refusal, pending_review, a rejected review, a failed or unverified readback, an uncertain outcome after writer dispatch, a read error or unknown status, and a reviewed proposal with a differing field that saved nothing are always refused. changes is [] and the reason states the actual cause in one sentence; it is never empty.\nThe next step checks this outcome against the reviewed proposal and the read. A refused outcome, or a no_change or saved answer that the proposal and the read do not support, ends the run as failed with the reason.\n\nSUCCESSFUL EDIT: {\"nodeId\":\"7\",\"changes\":[{\"field\":\"title\",\"before\":\"Old\",\"after\":\"New\"}],\"reason\":\"\",\"outcome\":\"saved\"}\nBEFORE-WRITE REFUSAL RESULT: {\"nodeId\":\"7\",\"changes\":[],\"reason\":\"The site cannot safely save and read a protected draft revision of this published page. No content was written.\",\"outcome\":\"refused\"}\nAFTER-DISPATCH REFUSAL RESULT: {\"nodeId\":\"7\",\"changes\":[],\"reason\":\"A draft may have been saved; inspection required because the exact stored revision could not be verified.\",\"outcome\":\"refused\"}\nThe NO-CHANGE RESULT has outcome no_change, changes [] and an empty reason. It is allowed only when the no_change condition above holds, and it is never a default answer.\n\nNever pad changes with a no-op, and never attach a proposalId or changeSetId to a refusal or no-change result. Never hide a refusal as an ordinary no-change result.\n",
         "user": "Inputs:\n- instanceId: {{ instanceId }}\n- nodeId: {{ nodeId }}\n- nodeBundle: {{ nodeBundle }}\n- nodeStatus: {{ nodeStatus }}\n- nodeLanguage: {{ nodeLanguage }}\n- instructions: {{ instructions }}\n- title: {{ title }}\n- body: {{ body }}\n- fieldValues: {{ fieldValues }}\n- proposedFields: {{ proposedFields }}\n- artifactId: {{ artifactId }}\n- representationRevisionId: {{ representationRevisionId }}\n- error: {{ error }}\n\nFollow the atomic edit and refusal rules. Status and bundle above come from the actual node read. Published fields use one drupal_node_create_draft_revision call with fields, language: nodeLanguage and expectedFields from the supplied actual read values; never a following generic update. Return nodeId, changes, reason and outcome as declared.",
         "agent_id": "drupal-agent",
         "agent_run_id": "{{ agent_run_id }}",
@@ -1624,8 +2903,7 @@
           "tools": [
             "drupal_node_get",
             "drupal_node_update",
-            "drupal_node_create_draft_revision",
-            "drupal_node_publish"
+            "drupal_node_create_draft_revision"
           ],
           "requiresApproval": false,
           "packageName": "@cinatra-ai/drupal-agent"
@@ -1917,11 +3195,13 @@
                 }
               }
             }
-          }
+          },
+          "default": []
         },
         {
           "title": "reason",
-          "type": "string"
+          "type": "string",
+          "default": ""
         }
       ],
       "message": "{# {{ nodeId }} {{ changes }} {{ reason }} #}{\"nodeId\":{{ nodeId | tojson }},\"changes\":{{ changes | tojson }},\"reason\":{{ reason | tojson }}}"
@@ -1953,11 +3233,13 @@
                 }
               }
             }
-          }
+          },
+          "default": []
         },
         {
           "title": "reason",
-          "type": "string"
+          "type": "string",
+          "default": ""
         }
       ]
     }

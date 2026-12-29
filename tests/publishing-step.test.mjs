@@ -1,14 +1,14 @@
-// cinatra-ai/cinatra#3745 — the write step is the flow's one publishing step.
+// cinatra-ai/cinatra#3745 and #7458 — the flow's two publishing steps.
 //
-// `load_node` writes the reviewed fields to the Drupal site and, on the
-// person's explicit request, publishes the node through `drupal_node_publish`.
-// On an agent run the application refuses every call of that tool (its
-// registration declares `outward`) unless the run's top-level publishing step,
-// `metadata.cinatra.publishes: true`, has a person's released publish
-// decision. So `load_node` declares it, with the rows the publish card shows.
+// `load_node` writes the reviewed fields to the Drupal site. `publish_page`
+// publishes the page through `drupal_node_publish`, on the person's explicit
+// request. On an agent run the application refuses every call of that tool
+// (its registration declares `outward`) unless the top-level step that makes
+// it, `metadata.cinatra.publishes: true`, has a person's released publish
+// decision. So both steps declare it, with the rows the publish card shows.
 // The application opens that card only after an approved artifact review
-// earlier in the same run; `page_review_gate` is that review, directly in
-// front of the write.
+// earlier in the same run; `page_review_gate` is that review, and only a
+// branch stands between it and each of the two steps.
 //
 // These cases restate the readers' rules over this flow: the application's
 // compiler (cinatra-ai/cinatra, packages/agents/src/oas-compiler.ts,
@@ -29,8 +29,10 @@ const oas = JSON.parse(readFileSync(path.join(root, "cinatra", "oas.json"), "utf
 const parts = oas.$referenced_components;
 
 const WRITE_STEP = "load_node";
+const PUBLISH_STEP = "publish_page";
+const PUBLISHING = [PUBLISH_STEP, WRITE_STEP];
 const REVIEW_STEP = "page_review_gate";
-const SITE_WRITE_TOOLS = ["drupal_node_publish", "drupal_node_update", "drupal_node_create_draft_revision"];
+const EDIT_TOOLS = ["drupal_node_update", "drupal_node_create_draft_revision"];
 const ACTION_KINDS = ["ApiNode", "AgentNode", "FlowNode", "ParallelFlowNode"];
 const NO_CONNECTOR_KINDS = ["StartNode", "EndNode", "InputMessageNode", "OutputMessageNode", "BranchingNode"];
 const ROWS = [
@@ -69,19 +71,19 @@ function carriersOf(key) {
   return found.sort();
 }
 
-test("the write step is the one step declared publishes: true, a top-level action node", () => {
+test("the edit and the publication are the two steps declared publishes: true, top-level action nodes", () => {
   const publishing = topLevelIds().filter((id) => cinatraOf(parts[id]).publishes === true);
-  assert.deepEqual(publishing, [WRITE_STEP]);
-  assert.ok(ACTION_KINDS.includes(parts[WRITE_STEP].component_type));
+  assert.deepEqual(publishing, PUBLISHING);
+  for (const id of PUBLISHING) assert.ok(ACTION_KINDS.includes(parts[id].component_type));
   assert.equal(cinatraOf(oas).publishes, undefined, "the flow root declares no publishes");
-  assert.notEqual(cinatraOf(parts[WRITE_STEP]).requiresApproval, true, "the publish card is the one approval in front of it");
+  for (const id of PUBLISHING) assert.notEqual(cinatraOf(parts[id]).requiresApproval, true, "the publish card is the one approval in front of it");
 });
 
-test("the write step is the one step that names a site write tool", () => {
-  for (const tool of SITE_WRITE_TOOLS) {
-    const callers = topLevelIds().filter((id) => JSON.stringify(parts[id]).includes(tool));
-    assert.deepEqual(callers, [WRITE_STEP], `${tool} is named by the write step only`);
-  }
+test("each tool that writes to the site is named by one step", () => {
+  const callers = (tool) => topLevelIds().filter((id) => JSON.stringify(parts[id]).includes(tool));
+  for (const tool of EDIT_TOOLS) assert.deepEqual(callers(tool), [WRITE_STEP], `${tool} is named by the edit step only`);
+  assert.deepEqual(callers("drupal_node_publish"), [PUBLISH_STEP]);
+  assert.equal(parts[PUBLISH_STEP].data.tool, "drupal_node_publish", "a fixed call, no model step");
 });
 
 // The application uses the person's release only for a tool the step lists, and
@@ -93,9 +95,9 @@ test("the write step lists exactly the tools its instructions name", () => {
   assert.equal(new Set(tools).size, tools.length, "no tool is listed twice");
   const named = new Set(JSON.stringify(parts[WRITE_STEP].data).match(/\bdrupal_node_[a-z_]+/g));
   assert.deepEqual([...tools].sort(), [...named].sort());
-  for (const tool of SITE_WRITE_TOOLS) assert.ok(tools.includes(tool), `${tool} is listed`);
+  for (const tool of EDIT_TOOLS) assert.ok(tools.includes(tool), `${tool} is listed`);
   const consumed = pkg.cinatra.consumes.map((entry) => entry.primitive);
-  for (const tool of tools) assert.ok(consumed.includes(tool), `${tool} is in the package's consumes list`);
+  for (const tool of [...tools, "drupal_node_publish", "drupal_node_read_for_edit"]) assert.ok(consumed.includes(tool), `${tool} is in the package's consumes list`);
 });
 
 test("the publish card shows the site, the node, its current title and the fields to write", () => {
@@ -110,12 +112,14 @@ test("the publish card shows the site, the node, its current title and the field
   assert.equal(proposed.type, "array");
   const keys = Object.keys(proposed.json_schema.items.properties);
   for (const column of ROWS[3].columns) assert.ok(keys.includes(column.field), `${column.field} is a key of each record`);
-  assert.deepEqual(carriersOf("publishRows"), [WRITE_STEP], "no other component carries publishRows");
+  assert.deepEqual(cinatraOf(parts[PUBLISH_STEP]).publishRows, [...ROWS.slice(0, 2), { kind: "artifacts", label: "Page", input: "reviewedPage" }], "a publication shows the site, the node and the reviewed page");
+  for (const row of cinatraOf(parts[PUBLISH_STEP]).publishRows) assert.ok(parts[PUBLISH_STEP].inputs.some((input) => input.title === row.input));
+  assert.deepEqual(carriersOf("publishRows"), [WRITE_STEP, PUBLISH_STEP].sort(), "no other component carries publishRows");
 });
 
 test("every other step that can reach a connector declares publishes false or is read only", () => {
   for (const id of topLevelIds()) {
-    if (id === WRITE_STEP) continue;
+    if (PUBLISHING.includes(id)) continue;
     const step = parts[id];
     if (NO_CONNECTOR_KINDS.includes(step.component_type)) continue;
     const cinatra = cinatraOf(step);
@@ -124,12 +128,13 @@ test("every other step that can reach a connector declares publishes false or is
   }
   assert.equal(cinatraOf(parts.file_page).publishes, false);
   assert.equal(cinatraOf(parts.gather_page_review).publishes, false);
-  assert.deepEqual(carriersOf("publishes").filter((id) => cinatraOf(parts[id]).publishes === true), [WRITE_STEP]);
+  assert.deepEqual(carriersOf("publishes").filter((id) => cinatraOf(parts[id]).publishes === true), [WRITE_STEP, PUBLISH_STEP].sort());
 });
 
-test("an approved artifact review comes directly before the write, drawn by the application", () => {
-  const into = oas.control_flow_connections.filter((edge) => edge.to_node.$component_ref === WRITE_STEP);
-  assert.deepEqual(into.map((edge) => edge.from_node.$component_ref), [REVIEW_STEP]);
+test("an approved artifact review comes before both steps, drawn by the application", () => {
+  const before = (id) => oas.control_flow_connections.filter((edge) => edge.to_node.$component_ref === id).map((edge) => edge.from_node.$component_ref);
+  for (const id of PUBLISHING) assert.deepEqual(before(id), ["reviewed_branch"]);
+  assert.deepEqual(before("reviewed_branch"), [REVIEW_STEP]);
   const review = parts[REVIEW_STEP];
   assert.equal(review.component_type, "InputMessageNode");
   const cinatra = cinatraOf(review);
