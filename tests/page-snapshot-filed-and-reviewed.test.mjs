@@ -343,7 +343,7 @@ test("S3 the compose step answers the proposed fields and the page form, with on
     assertEdge("compose_change", output, "read_node", output);
   }
 
-  assert.deepEqual(titles(node.outputs), ["pageTitle", "proposedFields", "publish", "pageForm"]);
+  assert.deepEqual(titles(node.outputs), ["pageTitle", "proposedFields", "publish", "asksForChange", "pageForm"]);
   assert.equal(declared(node.outputs, "pageTitle").type, "string");
   assertStringItems(declared(node.outputs, "proposedFields"));
   const pageForm = declared(node.outputs, "pageForm");

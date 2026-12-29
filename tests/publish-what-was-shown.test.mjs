@@ -55,11 +55,11 @@ test("each input of a call step stands in its call", () => {
 });
 
 /** Walks the flow from its start to its end and answers the steps it took and the end's outputs. */
-function run({ stored, binding = BINDING, publish = true, proposedFields = [], published = { ok: true, message: "" }, saved = {} }) {
+function run({ stored, binding = BINDING, publish = true, asksForChange = false, proposedFields = [], published = { ok: true, message: "" }, saved = {} }) {
   const answers = {
     start: { instanceId: "site-1", nodeId: "7", nodeBundle: "", nodeStatus: "", instructions: "Publish this page.", cinatra_run_id: "run-1" },
     read_node: { title: "As the model read it", body: "", fieldValues: [], address: "https://www.example.org/node/7", error: { code: "", message: "" }, nodeStatus: "draft", nodeBundle: "page", nodeLanguage: "en" },
-    compose_change: { pageTitle: "As the model read it", proposedFields, publish, pageForm: { from: "the compose step" } },
+    compose_change: { pageTitle: "As the model read it", proposedFields, publish, asksForChange, pageForm: { from: "the compose step" } },
     read_binding: { binding, stored_fields: stored },
     file_page: { artifactId: "a-1", representationRevisionId: "r-1" },
     gather_page_review: { reviewTargets: JSON.stringify(REVIEWED), reviewedPage: REVIEWED },
@@ -102,7 +102,9 @@ function run({ stored, binding = BINDING, publish = true, proposedFields = [], p
 }
 
 const words = (result) => result.inputs.file_page.pageForm.excerpts.map((e) => [e.region, e.position, e.kind, e.level, e.published, e.proposed]);
-function assertRefused(result, reason) {
+/** A refusal before the publication reaches no review and no step that writes to the site. */
+function assertRefused(result, reason, { atTheSite = false } = {}) {
+  assert.deepEqual(result.steps.filter((step) => ["file_page", "publish_page", "load_node"].includes(step)), atTheSite ? ["file_page", "publish_page"] : [], reason);
   assert.deepEqual(result.end, { nodeId: "7", changes: [], reason });
   assert.equal(result.inputs.outcome_refuse_run.sentence, reason, "the run is refused with the same sentence");
   assert.ok(!result.steps.includes("emit_output"), "no answer of a success");
@@ -153,12 +155,14 @@ test("a page with something the review cannot show is not published, and the sen
     ["<p>Hours</p><custom-map></custom-map>", "an element"],
   ];
   for (const [body, what] of cases) {
-    const result = run({ stored: page(body) });
-    assertRefused(result, `This page holds ${what} in its text, which the review cannot show. The agent did not publish it.`);
-    assert.ok(!result.steps.includes("file_page") && !result.steps.includes("publish_page"), `${what}: no review and no publication`);
+    for (const stored of [page(body), page("<p>Hours</p>", { field_note: item(body, "basic_html") })]) {
+      assertRefused(run({ stored }), `This page holds ${what} in its text, which the review cannot show. The agent did not publish it.`);
+    }
   }
-  assertRefused(run({ stored: page("<p>Hours</p>", { body: item("<p>Hours</p>", "plain_text") }) }),
-    "This page holds tags in a text format that shows them in another way in its text, which the review cannot show. The agent did not publish it.");
+  for (const more of [{ body: item("<p>Hours</p>", "plain_text") }, { field_note: item("<p>Hours</p>", "plain_text") }, { field_note: [{ value: "<p>Hours</p>", format: null }] }]) {
+    assertRefused(run({ stored: page("<p>Hours</p>", more) }),
+      "This page holds tags in a text format that shows them in another way in its text, which the review cannot show. The agent did not publish it.");
+  }
   assertRefused(run({ stored: page("<p>Hours</p>", { field_note: item("Ring\u200b") }) }),
     "This page holds an invisible character in its text, which the review cannot show. The agent did not publish it.");
   assertRefused(run({ stored: page("<p>Hours</p>", { body: [{ value: "<p>Hours</p>", summary: "Short", format: "basic_html" }] }) }),
@@ -169,9 +173,24 @@ test("a page with something the review cannot show is not published, and the sen
     "This page has a field that the review cannot show exactly as it is stored, so nothing was published.");
 });
 
+test("each formatted field is shown block by block, and a field without a format as it is stored", () => {
+  const result = run({ stored: page("<p>Hours</p>", { field_note: item("<h3>Door</h3><ul><li>Ring <b>twice</b></li></ul><p>Wait</p>", "full_html"), field_code: item("<b> & &amp;") }) });
+  assert.deepEqual(words(result).slice(2), [
+    ["field_note", 0, "heading", 3, "", "Door"],
+    ["field_note", 1, "list-item", null, "", "Ring twice"],
+    ["field_note", 2, "paragraph", null, "", "Wait"],
+    ["field_code", 0, "paragraph", null, "", "<b> & &amp;"],
+  ]);
+  assert.ok(result.steps.includes("publish_page"));
+});
+
 test("200 parts are shown, and a page with more is not published", () => {
+  const note = (count) => ({ field_note: item("<p>a</p>".repeat(count), "basic_html") });
   assert.equal(words(run({ stored: page("<p>a</p>".repeat(199)) })).length, 200);
-  assertRefused(run({ stored: page("<p>a</p>".repeat(200)) }), "This page has more than 200 parts, and the review cannot show more. Nothing was published.");
+  assert.equal(words(run({ stored: page("<p>a</p>".repeat(99), note(100)) })).length, 200);
+  for (const stored of [page("<p>a</p>".repeat(200)), page("<p>a</p>".repeat(100), note(100))]) {
+    assertRefused(run({ stored }), "This page has more than 200 parts, and the review cannot show more. Nothing was published.");
+  }
 });
 
 test("a page that is public already, or was not read, is not published", () => {
@@ -187,15 +206,19 @@ test("a page that is public already, or was not read, is not published", () => {
 });
 
 test("a change and a publication in one request do neither", () => {
-  assertRefused(run({ stored: page("<p>a</p>"), proposedFields: [{ field: "title", value: "New" }] }),
-    "The request asks for a change and for the publication of the page. Ask for the change first, and for the publication after it is saved. Nothing was saved or published.");
+  const proposedFields = [{ field: "title", value: "New" }];
+  // The second case is a change too vague to give a field; a missing answer counts as a change.
+  for (const asked of [{ asksForChange: true, proposedFields }, { asksForChange: true }, { asksForChange: null }, { proposedFields }]) {
+    assertRefused(run({ stored: page("<p>a</p>"), ...asked }),
+      "The request asks for a change and for the publication of the page. Ask for the change first, and for the publication after it is saved. Nothing was saved or published.");
+  }
 });
 
 test("a publication that the site refuses ends with no changes and the site's own reason", () => {
   const changed = "The page changed since it was read.";
-  assertRefused(run({ stored: page("<p>a</p>"), published: { ok: false, message: changed } }), changed);
+  assertRefused(run({ stored: page("<p>a</p>"), published: { ok: false, message: changed } }), changed, { atTheSite: true });
   for (const published of [{ ok: false, message: "" }, { ok: false, message: "  " }, {}]) {
-    assertRefused(run({ stored: page("<p>a</p>"), published }), FALLBACK);
+    assertRefused(run({ stored: page("<p>a</p>"), published }), FALLBACK, { atTheSite: true });
   }
 });
 
@@ -215,5 +238,7 @@ test("the edit step cannot publish, and the compose step asks for a publication 
   const publish = parts.compose_change.outputs.find((o) => o.title === "publish");
   assert.deepEqual(publish, { title: "publish", type: "boolean", default: false });
   assert.match(parts.compose_change.data.system, /`publish` — true only when the user's instructions explicitly ask to publish this page\./);
+  assert.deepEqual(parts.compose_change.outputs.find((o) => o.title === "asksForChange"), { title: "asksForChange", type: "boolean", default: true });
+  assert.match(parts.compose_change.data.system, /`asksForChange` — true when the user's instructions ask for anything about the page beside its publication now: .* Also true when that gives no item in `proposedFields`, .* False only when they ask for nothing of that kind\./);
   assert.match(parts.compose_change.data.system, /A reviewer finding or a correction is never a request to publish\./);
 });
