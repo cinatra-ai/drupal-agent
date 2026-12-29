@@ -40,6 +40,9 @@ const ROAD = [
   "publication_check_wrap",
   "publication_check",
   "publication_branch",
+  "answers_wrap",
+  "answers_check",
+  "answers_branch",
   "file_page",
   "gather_page_review",
   "page_review_gate",
@@ -250,7 +253,8 @@ test("S1 an edit and a publication go through one review, each to its own write 
     e.from_node.$component_ref,
     e.to_node.$component_ref,
   ]);
-  // A publication first reads and checks the stored page. Both requests then
+  // A publication first reads and checks the stored page, an edit first checks
+  // that no answer is missing. Both requests then
   // share the snapshot and its review, and each goes on to its own write step.
   // Every refusal ends through the one step that fails the run.
   const expected = [
@@ -259,13 +263,17 @@ test("S1 an edit and a publication go through one review, each to its own write 
     ["compose_change", "request_kind"],
     ["request_kind", "request_branch"],
     ["request_branch", "publication_refusal"],
-    ["request_branch", "file_page"],
+    ["request_branch", "answers_wrap"],
     ["request_branch", "read_binding"],
     ["read_binding", "publication_check_wrap"],
     ["publication_check_wrap", "publication_check"],
     ["publication_check", "publication_branch"],
     ["publication_branch", "publication_refusal"],
     ["publication_branch", "file_page"],
+    ["answers_wrap", "answers_check"],
+    ["answers_check", "answers_branch"],
+    ["answers_branch", "file_page"],
+    ["answers_branch", "outcome_refuse_run"],
     ["file_page", "gather_page_review"],
     ["gather_page_review", "page_review_gate"],
     ["page_review_gate", "reviewed_branch"],
@@ -322,7 +330,7 @@ test("S2 the read step reads the node and composes its public address", () => {
   assertEdge("read_node", "nodeId", "start", "nodeId");
   assertEdge("read_node", "agent_run_id", "start", "cinatra_run_id");
 
-  assert.deepEqual(titles(node.outputs), ["title", "body", "fieldValues", "address", "error", "nodeStatus", "nodeBundle", "nodeLanguage"]);
+  assert.deepEqual(titles(node.outputs), ["title", "body", "bodyRead", "fieldValues", "address", "error", "nodeStatus", "nodeBundle", "nodeLanguage"]);
   assert.equal(declared(node.outputs, "nodeLanguage").type, "string");
   assert.equal(declared(node.outputs, "title").type, "string");
   assert.equal(declared(node.outputs, "body").type, "string");
@@ -341,7 +349,7 @@ test("S3 the compose step answers the proposed fields and the page form, with on
   assert.equal(node.metadata.cinatra.riskClass, "read_only");
 
   assertEdge("compose_change", "instructions", "start", "instructions");
-  for (const output of ["title", "body", "fieldValues", "address", "error"]) {
+  for (const output of ["title", "body", "bodyRead", "fieldValues", "address", "error"]) {
     assertEdge("compose_change", output, "read_node", output);
   }
 

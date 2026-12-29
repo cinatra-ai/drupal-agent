@@ -48,9 +48,10 @@ const KEYS = ["outcome", "reason", "changes", "proposedFields", "title", "body",
 const TEXT_KEYS = ["outcome", "reason", "title", "body", "nodeStatus"];
 const FALLBACK = "The write step's outcome could not be checked, so nothing is known to be saved.";
 
-// The steps that answer only for a publication (tests/publish-what-was-shown.test.mjs).
-const PUBLICATION = ["publication_check", "publication_refusal"];
-const editEdges = oas.data_flow_connections.filter((e) => !PUBLICATION.includes(e.source_node.$component_ref));
+// The steps that answer only for a publication (tests/publish-what-was-shown.test.mjs) and the check that ends an edit
+// before the write (tests/answers-before-the-write.test.mjs).
+const ELSEWHERE = ["publication_check", "publication_refusal", "answers_check"];
+const editEdges = oas.data_flow_connections.filter((e) => !ELSEWHERE.includes(e.source_node.$component_ref));
 const edgesInto = (node) =>
   editEdges
     .filter((e) => e.destination_node.$component_ref === node)

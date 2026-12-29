@@ -100,6 +100,7 @@ const READ_SYSTEM = [
   "",
   "- `title` \u2014 the node's title as the read answers it.",
   "- `body` \u2014 the raw source markup of `body` exactly as the read answers it; the empty string when the read carries no `body`.",
+  "- `bodyRead` \u2014 `yes` when the read carries `body`, also an empty one; `no` when it carries no `body`.",
   "- `fieldValues` \u2014 one item per field of the read whose name starts with `field_` and whose value is text: `field` is the field name and `value` its value as text.",
   "- `address` \u2014 the node's public address from STEP 2.",
   "- `nodeStatus` \u2014 from this actual read only: `published` for status true, 1, \"1\" or \"published\"; `draft` for false, 0, \"0\", \"unpublished\" or \"draft\"; `unknown` otherwise (including any failed read). Never copy a caller hint.",
@@ -116,7 +117,7 @@ const READ_SYSTEM = [
   "- Never write to the site: this step only reads.",
   "- Never invent a field or a value: hand over only what the read answered.",
 ].join("\n");
-const READ_SYSTEM_SHA256 = "2d970a0c0edbf505f54227b3e8a3d63b2e615cb760daf88d4e63a80a6371b10b";
+const READ_SYSTEM_SHA256 = "8d81f653130395c89355d662de98d3b401f9bfdb61878d2bed84e2846cf408d9";
 const READ_USER = [
   "Inputs:",
   "- instanceId: {{ instanceId }}",
@@ -145,6 +146,7 @@ const READ_STEP_REST = {
   outputs: [
     { title: "title", type: "string" },
     { title: "body", type: "string" },
+    { title: "bodyRead", type: "string", json_schema: { enum: ["yes", "no"] } },
     { title: "fieldValues", type: "array", json_schema: { items: { type: "object", properties: { field: { type: "string" }, value: { type: "string" } } } } },
     { title: "address", type: "string" },
     { title: "error", type: "object", json_schema: { type: "object", properties: { code: { type: "string" }, message: { type: "string" } } } },

@@ -65,11 +65,11 @@ test("each input of a call step stands in its call", () => {
 });
 
 /** Walks the flow from its start to its end and answers the steps it took and the end's outputs. */
-function run({ stored, instructions = "Publish this page.", binding = BINDING, task = "publish", proposedFields = [], published = { ok: true, message: "" }, saved = {} }) {
+function run({ stored, instructions = "Publish this page.", binding = BINDING, task = "publish", proposedFields = [], read = {}, published = { ok: true, message: "" }, saved = {} }) {
   const answers = {
     start: { instanceId: "site-1", nodeId: "7", nodeBundle: "", nodeStatus: "", instructions, cinatra_run_id: "run-1" },
-    read_node: { title: "As the model read it", body: "", fieldValues: [], address: "https://www.example.org/node/7", error: { code: "", message: "" }, nodeStatus: "draft", nodeBundle: "page", nodeLanguage: "en" },
-    compose_change: { pageTitle: "As the model read it", proposedFields, task, pageForm: { from: "the compose step" } },
+    read_node: { title: "As the model read it", body: "", fieldValues: [], address: "https://www.example.org/node/7", error: { code: "", message: "" }, nodeStatus: "draft", nodeBundle: "page", nodeLanguage: "en", bodyRead: "yes", ...read },
+    compose_change: { pageTitle: "As the model read it", proposedFields, task, pageForm: { cinatraCmsPage: 1, system: "drupal", page: { title: "From the compose step" }, excerpts: [] } },
     read_binding: { binding, stored_fields: stored },
     file_page: { artifactId: "a-1", representationRevisionId: "r-1" },
     gather_page_review: { reviewTargets: JSON.stringify(REVIEWED), reviewedPage: REVIEWED },
@@ -269,15 +269,24 @@ test("a publication that the site refuses ends with no changes and the site's ow
   }
 });
 
+test("a publication goes on when the read step did not get the body: it reads the stored page itself", () => {
+  const stored = { title: [{ value: "Opening hours" }] };
+  const result = run({ stored, read: { bodyRead: "no" } });
+  assert.ok(result.steps.includes("read_binding"));
+  assert.ok(result.steps.includes("publish_page"));
+  assert.ok(!result.steps.includes("answers_check"));
+  assert.equal(result.end.reason, "");
+});
+
 test("a request to edit takes the road it took, and reaches no publication", () => {
   // Whether the words ask for an edit is the model's answer; here it is given.
   const instructions = "Change the title to New.";
   const result = run({ instructions, task: "edit", stored: {}, proposedFields: [{ field: "title", value: "New" }], saved: { changes: [{ field: "title", before: "Old", after: "New" }], outcome: "saved" } });
   assert.deepEqual(result.steps, [
-    "start", "read_node", "compose_change", "request_kind", "request_branch", "file_page", "gather_page_review", "page_review_gate",
-    "reviewed_branch", "load_node", "outcome_check_wrap", "outcome_check", "outcome_branch", "emit_output", "end",
+    "start", "read_node", "compose_change", "request_kind", "request_branch", "answers_wrap", "answers_check", "answers_branch",
+    "file_page", "gather_page_review", "page_review_gate", "reviewed_branch", "load_node", "outcome_check_wrap", "outcome_check", "outcome_branch", "emit_output", "end",
   ]);
-  assert.deepEqual(JSON.parse(result.calls.file_page.input.content), { from: "the compose step" });
+  assert.deepEqual(JSON.parse(result.calls.file_page.input.content), { cinatraCmsPage: 1, system: "drupal", page: { title: "From the compose step" }, excerpts: [] });
   assert.equal(result.inputs.compose_change.instructions, instructions, "the compose step gets the person's words");
   assert.deepEqual(result.end.changes, [{ field: "title", before: "Old", after: "New" }]);
 });
