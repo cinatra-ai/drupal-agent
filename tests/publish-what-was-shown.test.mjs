@@ -55,9 +55,9 @@ test("each input of a call step stands in its call", () => {
 });
 
 /** Walks the flow from its start to its end and answers the steps it took and the end's outputs. */
-function run({ stored, binding = BINDING, publish = true, asksForChange = false, proposedFields = [], published = { ok: true, message: "" }, saved = {} }) {
+function run({ stored, instructions = "Publish this page.", binding = BINDING, publish = true, asksForChange = false, proposedFields = [], published = { ok: true, message: "" }, saved = {} }) {
   const answers = {
-    start: { instanceId: "site-1", nodeId: "7", nodeBundle: "", nodeStatus: "", instructions: "Publish this page.", cinatra_run_id: "run-1" },
+    start: { instanceId: "site-1", nodeId: "7", nodeBundle: "", nodeStatus: "", instructions, cinatra_run_id: "run-1" },
     read_node: { title: "As the model read it", body: "", fieldValues: [], address: "https://www.example.org/node/7", error: { code: "", message: "" }, nodeStatus: "draft", nodeBundle: "page", nodeLanguage: "en" },
     compose_change: { pageTitle: "As the model read it", proposedFields, publish, asksForChange, pageForm: { from: "the compose step" } },
     read_binding: { binding, stored_fields: stored },
@@ -71,6 +71,7 @@ function run({ stored, binding = BINDING, publish = true, asksForChange = false,
   const values = {};
   const steps = [];
   const inputs = {};
+  let message;
   let at = id(oas.start_node);
   for (;;) {
     const step = parts[at];
@@ -83,7 +84,11 @@ function run({ stored, binding = BINDING, publish = true, asksForChange = false,
       assert.notEqual(given[input.title], undefined, `${at} has a value for ${input.title}`);
     }
     inputs[at] = given;
-    if (step.component_type === "EndNode") return { steps, inputs, end: given };
+    if (step.component_type === "OutputMessageNode") message = step.message.replace(/\{#[\s\S]*?#\}/g, "").replace(/\{\{ (\w+) \| tojson \}\}/g, (_m, name) => JSON.stringify(given[name]));
+    if (step.component_type === "EndNode") {
+      assert.deepEqual(JSON.parse(message), given, "the message the caller reads says the same as the outputs");
+      return { steps, inputs, end: given };
+    }
     let outputs = answers[at] ?? {};
     let taken;
     if (step.component_type === "PluginTemplateNode") outputs = { output: at === "outcome_check_wrap" ? "" : render(step, given) };
@@ -141,6 +146,21 @@ test("bold and italic words, lists, quotes and words outside a paragraph are sho
   assert.ok(result.steps.includes("publish_page"));
 });
 
+test("the supported forms may stand inside each other, and every word is shown", () => {
+  const shown = (body) => words(run({ stored: page(body) })).slice(1).map(([, , kind, level, , proposed]) => [kind, level, proposed]);
+  assert.deepEqual(shown("<p><strong><em>Important</em></strong></p>"), [["paragraph", null, "Important"]]);
+  assert.deepEqual(shown("<h2>Open <em>all <b>day</b></em></h2><ul><li>Monday<ul><li><strong>Morning</strong></li></ul></li><li><p>Sunday</p></li></ul><blockquote><p>One</p>two</blockquote>"), [
+    ["heading", 2, "Open all day"], ["list-item", null, "Monday"], ["list-item", null, "Morning"], ["paragraph", null, "Sunday"], ["paragraph", null, "One"], ["paragraph", null, "two"],
+  ]);
+  const tags = ["p", "h2", "ul", "ol", "li", "blockquote", "strong", "b", "em", "i"];
+  for (const outer of tags) {
+    const body = tags.map((inner) => `<${outer}>one <${inner}>two</${inner}> three</${outer}>`).join("");
+    assert.equal(shown(body).map(([, , text]) => text).join(""), "one two three".repeat(tags.length), outer);
+  }
+  assert.deepEqual(words(run({ stored: page("", { body: item("<h1>Hours</h1>", "full_html") }) }))[1], ["body", 0, "heading", 1, "", "Hours"]);
+  assert.deepEqual(shown("<b><i>".repeat(200) + "deep" + "</i></b>".repeat(200)), [["paragraph", null, "deep"]]);
+});
+
 test("a page with something the review cannot show is not published, and the sentence names it", () => {
   const cases = [
     ['<p>See <a href="https://example.org">this</a></p>', "a link"],
@@ -150,7 +170,14 @@ test("a page with something the review cannot show is not published, and the sen
     ["<p>Ho\u200burs</p>", "an invisible character"],
     ['<p>Hours</p><img src="/a.png">', "a picture"],
     ["<p>One<br>two</p>", "a line break"],
-    ["<p></p>", "an empty paragraph, heading or list item"],
+    ["<p></p>", "an empty paragraph, heading, list or quote"],
+    ["<p><em> </em></p>", "an empty paragraph, heading, list or quote"],
+    ["<ul></ul><p>Hours</p>", "an empty paragraph, heading, list or quote"],
+    ["<p>Ho<b>urs</p></b>", "tags that do not close in order"],
+    ["<p>Hours", "tags that do not close in order"],
+    ["<p>Hours</em></p>", "tags that do not close in order"],
+    ['<p><strong><a href="/x">Hours</a></strong></p>', "a link"],
+    ["<p><strong><u>Hours</u></strong></p>", "words with a format"],
     ['<p class="big">Hours</p>', "a paragraph of an unusual form"],
     ["<p>Hours</p><custom-map></custom-map>", "an element"],
   ];
@@ -159,7 +186,7 @@ test("a page with something the review cannot show is not published, and the sen
       assertRefused(run({ stored }), `This page holds ${what} in its text, which the review cannot show. The agent did not publish it.`);
     }
   }
-  for (const more of [{ body: item("<p>Hours</p>", "plain_text") }, { field_note: item("<p>Hours</p>", "plain_text") }, { field_note: [{ value: "<p>Hours</p>", format: null }] }]) {
+  for (const more of [{ body: item("<p>Hours</p>", "plain_text") }, { field_note: item("<p>Hours</p>", "plain_text") }, { body: item("<h1>Hours</h1>", "basic_html") }, { field_note: [{ value: "<p>Hours</p>", format: null }] }]) {
     assertRefused(run({ stored: page("<p>Hours</p>", more) }),
       "This page holds tags in a text format that shows them in another way in its text, which the review cannot show. The agent did not publish it.");
   }
@@ -215,7 +242,7 @@ test("a change and a publication in one request do neither", () => {
 });
 
 test("a publication that the site refuses ends with no changes and the site's own reason", () => {
-  const changed = "The page changed since it was read.";
+  const changed = 'The page "Hours" changed\nsince it was read.';
   assertRefused(run({ stored: page("<p>a</p>"), published: { ok: false, message: changed } }), changed, { atTheSite: true });
   for (const published of [{ ok: false, message: "" }, { ok: false, message: "  " }, {}]) {
     assertRefused(run({ stored: page("<p>a</p>"), published }), FALLBACK, { atTheSite: true });
@@ -223,12 +250,15 @@ test("a publication that the site refuses ends with no changes and the site's ow
 });
 
 test("a request to edit takes the road it took, and reaches no publication", () => {
-  const result = run({ publish: false, stored: {}, proposedFields: [{ field: "title", value: "New" }], saved: { changes: [{ field: "title", before: "Old", after: "New" }], outcome: "saved" } });
+  // Whether the words ask for an edit is the model's answer; without an answer the step's own default decides.
+  const instructions = "Change the title to New.";
+  const result = run({ instructions, publish: null, asksForChange: true, stored: {}, proposedFields: [{ field: "title", value: "New" }], saved: { changes: [{ field: "title", before: "Old", after: "New" }], outcome: "saved" } });
   assert.deepEqual(result.steps, [
     "start", "read_node", "compose_change", "request_kind", "request_branch", "file_page", "gather_page_review", "page_review_gate",
     "reviewed_branch", "load_node", "outcome_check_wrap", "outcome_check", "outcome_branch", "emit_output", "end",
   ]);
   assert.deepEqual(result.inputs.file_page.pageForm, { from: "the compose step" });
+  assert.equal(result.inputs.compose_change.instructions, instructions, "the compose step gets the person's words");
   assert.deepEqual(result.end.changes, [{ field: "title", before: "Old", after: "New" }]);
 });
 
