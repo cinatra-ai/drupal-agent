@@ -38,7 +38,7 @@ const NO_CONNECTOR_KINDS = ["StartNode", "EndNode", "InputMessageNode", "OutputM
 const ROWS = [
   { label: "Drupal site", input: "instanceId" },
   { label: "Node", input: "nodeId" },
-  { label: "Current title", input: "title" },
+  { kind: "artifacts", label: "Page", input: "reviewedPage" },
   {
     kind: "list",
     label: "Fields to write",
@@ -100,14 +100,20 @@ test("the write step lists exactly the tools its instructions name", () => {
   for (const tool of [...tools, "drupal_node_publish", "drupal_node_read_for_edit"]) assert.ok(consumed.includes(tool), `${tool} is in the package's consumes list`);
 });
 
-test("the publish card shows the site, the node, its current title and the fields to write", () => {
+test("the publish card shows the site, the node, the reviewed page and the fields to write", () => {
   assert.deepEqual(cinatraOf(parts[WRITE_STEP]).publishRows, ROWS);
   const inputs = Object.fromEntries(parts[WRITE_STEP].inputs.map((input) => [input.title, input]));
   for (const row of ROWS) {
     assert.ok(has(inputs, row.input), `${row.input} is an input of the write step`);
     assert.ok(row.label.length >= 1 && row.label.length <= 60 && row.label === row.label.trim());
   }
+  // The item row reads a list of items with their revisions, the form that the step gets from the projection step.
+  const given = parts.gather_page_review.outputs.find((output) => output.title === "reviewedPage");
+  assert.equal(inputs.reviewedPage.type, "array");
+  assert.deepEqual(inputs.reviewedPage.json_schema, given.json_schema);
   // The list row reads a list of records; each column names a key of the record.
+  // It stays beside the item: the page snapshot of an edit does not yet show
+  // every value that is sent.
   const proposed = inputs.proposedFields;
   assert.equal(proposed.type, "array");
   const keys = Object.keys(proposed.json_schema.items.properties);
@@ -115,6 +121,38 @@ test("the publish card shows the site, the node, its current title and the field
   assert.deepEqual(cinatraOf(parts[PUBLISH_STEP]).publishRows, [...ROWS.slice(0, 2), { kind: "artifacts", label: "Page", input: "reviewedPage" }], "a publication shows the site, the node and the reviewed page");
   for (const row of cinatraOf(parts[PUBLISH_STEP]).publishRows) assert.ok(parts[PUBLISH_STEP].inputs.some((input) => input.title === row.input));
   assert.deepEqual(carriersOf("publishRows"), [WRITE_STEP, PUBLISH_STEP].sort(), "no other component carries publishRows");
+});
+
+// A card and its call have one value only when both take it from the same input
+// (cinatra-ai/cinatra#7458). Here the item is for the card; the fields to write
+// stay the values that the step sends to the site.
+test("the write step is handed the item of its card, and writes nothing of it", () => {
+  const { data } = parts[WRITE_STEP];
+  assert.ok(data.user.includes("\n- reviewedPage: {{ reviewedPage | tojson }}\n"), "the call of the step hands the item on");
+  assert.ok(data.user.includes("\n- proposedFields: {{ proposedFields }}\n"), "the fields to write stay in the call");
+  assert.ok(data.system.includes("It is there for the card only: put nothing of reviewedPage into a field."));
+});
+
+// The card shows the item that the flow filed for this run. So no way leads to
+// the write step that leaves out the filing, the projection or the review.
+test("the item of the write step's card is filled on every way to that step", () => {
+  const into = oas.data_flow_connections.filter((edge) => edge.destination_node.$component_ref === WRITE_STEP && edge.destination_input === "reviewedPage");
+  assert.deepEqual(into.map((edge) => `${edge.source_node.$component_ref}.${edge.source_output}`), ["gather_page_review.reviewedPage"]);
+  const reached = (without) => {
+    const seen = new Set();
+    const open = [oas.start_node.$component_ref];
+    while (open.length > 0) {
+      const at = open.pop();
+      if (seen.has(at) || at === without) continue;
+      seen.add(at);
+      open.push(...oas.control_flow_connections.filter((edge) => edge.from_node.$component_ref === at).map((edge) => edge.to_node.$component_ref));
+    }
+    return seen;
+  };
+  assert.ok(reached(undefined).has(WRITE_STEP));
+  for (const step of ["file_page", "gather_page_review", REVIEW_STEP]) {
+    assert.ok(!reached(step).has(WRITE_STEP), `no way to ${WRITE_STEP} leaves out ${step}`);
+  }
 });
 
 test("every other step that can reach a connector declares publishes false or is read only", () => {

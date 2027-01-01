@@ -127,6 +127,21 @@ function assertRefused(result, reason, { atTheSite = false } = {}) {
   assert.ok(!result.steps.includes("emit_output"), "no answer of a success");
 }
 
+test("an edit hands the write step the page that was filed and reviewed, beside the fields to write", () => {
+  const proposedFields = [{ field: "title", value: "Opening hours and holidays" }];
+  const result = run({ stored: {}, instructions: "Change the title.", task: "edit", proposedFields });
+  assert.ok(result.steps.indexOf("load_node") > result.steps.indexOf("page_review_gate"));
+  assert.deepEqual(result.inputs.load_node.reviewedPage, [
+    { artifactId: result.inputs.load_node.artifactId, representationRevisionId: result.inputs.load_node.representationRevisionId },
+  ]);
+  assert.ok(result.calls.load_node.user.includes(`- reviewedPage: ${JSON.stringify(REVIEWED)}\n`));
+  assert.deepEqual(result.inputs.load_node.proposedFields, proposedFields);
+  // The card names the item with the title it was filed under, which is the
+  // title the read step answered.
+  assert.equal(result.calls.file_page.input.title, "As the model read it");
+  assert.equal(result.inputs.load_node.title, "As the model read it");
+});
+
 test("a draft is published after the review, with the state it was shown in", () => {
   const result = run({ stored: page("<h2>Weekdays</h2>\n<p>We open at nine.</p>", { field_note: item("Ring the bell"), field_picture: [{ target_id: 5 }] }) });
   assert.deepEqual(result.steps.slice(result.steps.indexOf("publication_branch")), [

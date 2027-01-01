@@ -48,6 +48,20 @@ test("the package version carries the outcome check and its flow steps", () => {
   );
 });
 
+// The card of the edit shows the reviewed page since the version after 0.1.12
+// (cinatra-ai/cinatra#7458). An install that holds 0.1.12 keeps its old card
+// unless the version moves.
+const PAGE_ON_THE_EDIT_CARD_FIRST_VERSION = [0, 1, 13];
+
+test("the package version carries the reviewed page on the card of the edit", () => {
+  const rows = flow.$referenced_components.load_node.metadata.cinatra.publishRows;
+  assert.ok(rows.some((row) => row.kind === "artifacts"), "the card of the edit has an item row");
+  assert.ok(
+    atLeast(parse(pkg.version), PAGE_ON_THE_EDIT_CARD_FIRST_VERSION),
+    `version ${pkg.version} is below ${PAGE_ON_THE_EDIT_CARD_FIRST_VERSION.join(".")}, the first version that carries the page on the card`,
+  );
+});
+
 test("the version parser refuses a version that is not major.minor.patch", () => {
   assert.throws(() => parse("0.1"), /plain major\.minor\.patch/);
   assert.throws(() => parse("0.1.5-rc.1"), /plain major\.minor\.patch/);
