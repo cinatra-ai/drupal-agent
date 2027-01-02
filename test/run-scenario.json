@@ -1,0 +1,86 @@
+{
+  "start": {
+    "instanceId": "example-site",
+    "nodeId": "7",
+    "instructions": "Publish this page now."
+  },
+  "answers": ["Looks right.", "Allow."],
+  "steps": {
+    "read_node": {
+      "answer": {
+        "title": "Summer opening hours",
+        "body": "<p>We open at nine.</p>",
+        "bodyRead": "yes",
+        "fieldValues": [],
+        "address": "https://site.example.com/node/7",
+        "error": { "code": "", "message": "" },
+        "nodeStatus": "draft",
+        "nodeBundle": "page",
+        "nodeLanguage": "en"
+      }
+    },
+    "compose_change": {
+      "answer": {
+        "pageTitle": "Summer opening hours",
+        "proposedFields": [],
+        "task": "publish",
+        "pageForm": {}
+      }
+    },
+    "read_binding": {
+      "tool": "drupal_node_read_for_edit",
+      "answer": {
+        "binding": {
+          "instanceId": "example-site",
+          "target": "https://site.example.com",
+          "nid": 7,
+          "language": "en",
+          "published": false,
+          "expected_default_revision_id": 21,
+          "expected_latest_revision_id": 21,
+          "expected_changed": 1735689600,
+          "workflow_fingerprint": "made-up-workflow",
+          "preimage_fingerprint": "made-up-content"
+        },
+        "stored_fields": {
+          "title": [{ "value": "Summer opening hours" }],
+          "body": [{ "value": "<p>We open at nine.</p>", "format": "full_html", "summary": "" }]
+        }
+      }
+    },
+    "file_page": {
+      "tool": "artifact_materialize",
+      "answer": { "artifactId": "example-page", "representationRevisionId": "example-revision" }
+    },
+    "gather_page_review": {
+      "tool": "artifacts_get",
+      "answer": {
+        "reviewTargets": "[{\"artifactId\": \"example-page\", \"representationRevisionId\": \"example-revision\"}]",
+        "reviewedPage": [{ "artifactId": "example-page", "representationRevisionId": "example-revision" }]
+      }
+    }
+  },
+  "outsideCalls": [
+    {
+      "step": "publish_page",
+      "tool": "drupal_node_publish",
+      "input": {
+        "instanceId": "example-site",
+        "nodeId": "7",
+        "expectedBindingJson": {
+          "instanceId": "example-site",
+          "target": "https://site.example.com",
+          "nid": 7,
+          "language": "en",
+          "published": false,
+          "expected_default_revision_id": 21,
+          "expected_latest_revision_id": 21,
+          "expected_changed": 1735689600,
+          "workflow_fingerprint": "made-up-workflow",
+          "preimage_fingerprint": "made-up-content"
+        }
+      },
+      "answer": { "nodeId": "7", "nid": 7, "language": "en", "published": true, "applied": true, "ok": true }
+    }
+  ]
+}
